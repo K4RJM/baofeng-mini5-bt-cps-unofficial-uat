@@ -12,7 +12,7 @@ import {applyUv32Dat,datChannelsForUv32,updateUv32Dat,UV32_DAT_SETTING_OFFSETS} 
 import {UV32_CHANNEL_BYTES} from './uv32-codec.mjs';
 import {uv32ChannelFrequencyError,uv32WorkspaceImage,uv32ChannelCaptureImage,uv32ImageFromHex,uv32ImageToHex,uv32Preview,editUv32Channel,moveUv32Channel,insertUv32Channel,editUv32ZoneName,editUv32Dtmf,editUv32Setting,editUv32Vfo,uv32BluetoothFieldChanges,changedUv32Blocks} from './uat-uv32-edit.mjs?v=20.56';
 
-export function installUv32Reader({radio,run,connect,message,refresh,renderMini5,workspaceStatus,bluetooth,fileTools}){
+export function installUv32Reader({radio,run,connect,message,refresh,renderMini5,workspaceStatus,bluetooth,fileTools,createD868Workspace}){
  const d=document,$=id=>d.getElementById(id),select=$('uatProtocol');
  const read=$('uatUv32Read'),cableRead=$('uatUv32CableRead'),cableWrite=$('uatUv32CableWrite'),view=$('uatUv32View'),save=$('uatUv32Save'),cancel=$('uatUv32Cancel'),importButton=$('uatUv32Import'),importInput=$('uatUv32ImportFile'),output=$('uatProtocolResult');
  const bluetoothControls=[read];
@@ -24,6 +24,7 @@ export function installUv32Reader({radio,run,connect,message,refresh,renderMini5
  const imageSettings=new Set(Array.from({length:64},(_,i)=>i));
  const topConnect=$('connect');
  const family=new Map(Object.values(rt950Models).map(profile=>[profile.id,createRt950Workspace({run,refresh,message,fileTools,profile})]));
+ if(createD868Workspace)family.set('d868uv',createD868Workspace({run,refresh,message,fileTools}));
  const selectedFamily=()=>family.get(select.value);
  const hasWriteConnection=()=>radio.connected&&writeDevice===radio.device;
  if(bluetooth){

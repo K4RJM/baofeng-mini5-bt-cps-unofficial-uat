@@ -6,7 +6,11 @@ async function timed(promise,ms,message){
  finally{clearTimeout(timer);}
 }
 
-export async function withRt950Serial(port,operation){
+export function withRt950Serial(port,operation){
+ return with115200Serial(port,"RT-950 Pro",operation);
+}
+
+export async function with115200Serial(port,model,operation){
  await port.open({baudRate:115200,dataBits:8,parity:'none',stopBits:1,flowControl:'none'});
  let reader,writer,failed=false;
  try{
@@ -15,18 +19,18 @@ export async function withRt950Serial(port,operation){
   writer=port.writable.getWriter();
   const link={
    async write(bytes){
-    await timed(writer.write(bytes),3000,'RT-950 Pro cable send timed out.');
+    await timed(writer.write(bytes),3000,model+' cable send timed out.');
    },
    async readExactly(count,timeoutMs){
     const result=new Uint8Array(count),deadline=Date.now()+timeoutMs;
     let received=0;
     while(received<count){
      const remaining=deadline-Date.now();
-     const message='RT-950 Pro cable timed out after '+received+' of '+count+' response bytes.';
+     const message=model+' cable timed out after '+received+' of '+count+' response bytes.';
      if(remaining<=0)throw Error(message);
      const {done,value}=await timed(reader.read(),remaining,message);
-     if(done)throw Error('RT-950 Pro cable disconnected.');
-     if(received+value.length>count)throw Error('Unexpected extra bytes in the RT-950 Pro cable response.');
+     if(done)throw Error(model+' cable disconnected.');
+     if(received+value.length>count)throw Error('Unexpected extra bytes in the '+model+' cable response.');
      result.set(value,received);received+=value.length;
     }
     return result;
