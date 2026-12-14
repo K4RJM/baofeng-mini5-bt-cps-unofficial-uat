@@ -43,7 +43,7 @@ function packFrame(cmd, arg, data) {
 
 const LOADER_REFERENCE = {"project": "WaveX UV-32", "license": "GPL-3.0", "commit": "177f0c0f114f2914e56af740c8b5e8984aa174b6", "path": "index.html", "sha256": "074b21c26711de13cecb97841ac50d3ce9d19272de2545c492d1f0bc09966c39", "local_reference_sha256": "4c185f3038af9e709f238c9dd8732c1587c5a7578aaf32b9c0f75ad12ab4cc8b", "retained_functions": ["crc16", "scramble", "packFrame"], "adaptations": "Classic-only embedded payload, SHA/vector/bounds checks, no retry after uncertain page outcome, explicit application readiness query, local progress/report UI"};
 const APP_START = 0x08001000, APP_END = 0x0801f000;
-const VERSION = '1.1.46';
+const VERSION = '1.1.47';
 // First installation can erase settings banks and stream the captured seed.
 // At most 24 nine-byte queries fit below the radio's 256-byte startup queue.
 const DEFAULT_TIMING = Object.freeze({look:8000,find:150000,enterEvery:30,settle:120,
@@ -268,4 +268,4 @@ async function flashFirmware(port,image,manifest,{signal,onUpdate=()=>{},timing=
 export {BAUD,PKG,MAX_BLOCKS,APP_START,APP_END,VERSION,LOADER_REFERENCE,DEFAULT_TIMING,
   crc16,scramble,packFrame,validateFirmware,flashFirmware};
 
-export const manifest=Object.freeze({"version": "1.1.46", "binary": "Ham-Rx_Classic_1.1.46_UAT.bin", "sha256": "5ec6482c04b42aff42db292c782d64e592dfda5993986c3df1fb819454ee34d6", "bytes": 122328, "pages": 120, "stackPointer": 536879104, "resetVector": 134221841, "applicationStart": 134221824, "applicationEndExclusive": 134344704});
+export const manifest=Object.freeze({"version": "1.1.47", "binary": "Ham-Rx_Classic_1.1.47_UAT.bin", "sha256": "1eb568fd80c66d6b70a6f88d9af9ac1ad0b1e9f8e93892d55efd2895b9ba80f1", "bytes": 122672, "pages": 120, "stackPointer": 536879104, "resetVector": 134221841, "applicationStart": 134221824, "applicationEndExclusive": 134344704});
