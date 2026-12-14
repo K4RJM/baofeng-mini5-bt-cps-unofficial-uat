@@ -71,7 +71,7 @@ export function mountClassic(anchor,backup,onChange){
     #uv32UatDialog [role=status]{font-weight:600;overflow-wrap:anywhere}
     </style>
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
-    <p>Compare Classic, NR Low, NR Med and NR High. Assign Audio Profile to a programmable key to switch while listening.</p>
+    <p>Check Dual Watch on two quiet channels. Both meters should stay empty. A steady signal should show bars and an approximate dBm reading, even when a tone keeps the speaker muted. This update changes only the S-meter display.</p>
     <p class="risk"><strong>Test firmware for the Baofeng UV-32 only.</strong> This replaces the current firmware, including stock or WaveX. There is no supported return to true stock. A channel backup cannot restore factory firmware.</p>
     <p>Save your channels and edits first. Close other cable apps, exit APRS and plug in a programming cable. Use a charged battery.</p>
     <button type="button" data-backup>Save original read backup</button>

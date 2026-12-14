@@ -400,7 +400,8 @@ aside.hamrx-sidebar{display:flex;flex-direction:column;gap:0;padding:0 10px 10px
 .hamrx-sidebar .credit-links{gap:3px 8px}
 .hamrx-sidebar .credit-links a{white-space:nowrap}
 .hamrx-sidebar .connection strong,.hamrx-sidebar .gps-reminder{white-space:normal}
-.hamrx-sidebar #uv32UatFirmware{line-height:1.25;padding:6px 5px;text-align:center;text-wrap:balance}
+.hamrx-sidebar #uv32UatFirmware{width:fit-content;max-width:calc(100% - 7px);margin:0 0 1px 7px;padding:1px 7px;min-height:0;line-height:1.18;text-align:center}
+@media(pointer:coarse){.hamrx-sidebar #uv32UatFirmware{min-height:34px}}
 .radio-picker:has(option[value="d868uv"]:checked) .radio-brand-crop{display:block;visibility:hidden}
 @media(min-width:751px){
  .hamrx-sidebar{scrollbar-width:thin}
@@ -412,5 +413,4 @@ aside.hamrx-sidebar{display:flex;flex-direction:column;gap:0;padding:0 10px 10px
  .hamrx-sidebar details button,.hamrx-sidebar #tabs button{padding-block:1px;min-height:21px}
  .hamrx-sidebar .side-bottom{padding-top:2px}
  .hamrx-sidebar .credit-links{margin-top:2px}
- .hamrx-sidebar #uv32UatFirmware{margin-block:3px;padding-block:4px}
 }
