@@ -141,7 +141,8 @@ export function mountClassic(anchor,backup,onChange){
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
-    <p>The A/B meters now show just numbers and bars. The yellow divider and diagonal arrows are gone. NR Med and NR High retry the chip check if the first bit is missing.</p>
+    <p>Quiet channels scan faster. The light under Scanning advances once per channel. A possible signal still gets extra listening time. The Dual Watch subchannel is a darker gray.</p>
+    <p>Choose Classic, NR Filter 2, NR Low, Voice Band or Voice + NR under Receive → Audio Profile or use a key assigned to Audio Profile. Older NR Low, Med and High settings start at NR Low. Classic stays Classic.</p>
     <p class="risk"><strong>Test firmware for the Baofeng UV-32 only.</strong> This replaces the current firmware, including stock or WaveX. There is no supported return to true stock. A channel backup cannot restore factory firmware.</p>
     <p>Save your channels and edits first. Close other cable apps, exit APRS and plug in a programming cable. Use a charged battery.</p>
     <button type="button" data-backup>Save original read backup</button>
