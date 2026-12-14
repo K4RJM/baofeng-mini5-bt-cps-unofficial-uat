@@ -71,7 +71,7 @@ export function mountClassic(anchor,backup,onChange){
     #uv32UatDialog [role=status]{font-weight:600;overflow-wrap:anywhere}
     </style>
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
-    <p>Both S-meters now show a fixed scale from −130 to −70 dBm. On quiet channels the labels stay visible and the bars stay empty. Check both A and B in Dual Watch. Readings are approximate.</p>
+    <p>Step between channels with Up, Down or the knob. MAIN should stay steady while only changed indicators update. Check that A and B are centered under dBm.</p>
     <p class="risk"><strong>Test firmware for the Baofeng UV-32 only.</strong> This replaces the current firmware, including stock or WaveX. There is no supported return to true stock. A channel backup cannot restore factory firmware.</p>
     <p>Save your channels and edits first. Close other cable apps, exit APRS and plug in a programming cable. Use a charged battery.</p>
     <button type="button" data-backup>Save original read backup</button>
