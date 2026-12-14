@@ -19,7 +19,8 @@ export function mountClassic(anchor,backup,onChange){
  const button=document.createElement('button');
  button.id='uv32UatFirmware';
  button.type='button';
- button.textContent='Firmware · Classic '+manifest.version;
+ button.textContent='Classic '+manifest.version;
+ button.setAttribute('aria-label','Firmware · '+button.textContent);
  button.hidden=true;
  anchor.after(button);
  const style=document.createElement('style');

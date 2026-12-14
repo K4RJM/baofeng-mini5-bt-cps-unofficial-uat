@@ -235,12 +235,14 @@ dialog#appendDialog.csv-import-dialog{width:min(1160px,96vw);padding:18px}
 #channelTableWrap .inline-control,.uv32-channel-editor :is(input,select),#editor :is(input,select){font-family:inherit}
 
 .topbar .radio-heading{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;min-width:0}
-.radio-picker:has(option[value=""]:checked){padding:5px 10px;color:light-dark(#aa1726,#ff9ca6)}
-.radio-picker:has(option[value=""]:checked) .radio-brand-crop{display:none}
+.radio-picker:has(option[value=""]:checked){color:light-dark(#aa1726,#ff9ca6)}
+.radio-picker:has(option[value=""]:checked) .radio-brand-crop{visibility:hidden}
 .radio-picker select option[value=""]{color:light-dark(#aa1726,#ff9ca6)}
 .radio-picker select option:not([value=""]){color:var(--text)}
 .radio-picker{position:relative;display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;padding:1px 9px 1px 6px;border:1px solid var(--border);border-radius:4px;background:var(--panel)}
-.radio-picker h1{margin:0}
+.radio-picker{min-height:58px}
+.radio-picker h1{margin:0;min-width:0}
+.radio-picker h1::after{content:"AnyTone AT-D868UV";display:block;height:0;visibility:hidden;white-space:nowrap}
 .radio-picker::after{content:"";width:6px;height:6px;flex:none;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
 .radio-picker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .radio-picker:hover,.radio-picker:focus-within{border-color:var(--blue)}
@@ -351,3 +353,64 @@ dialog#radioBookmarkDialog{width:min(27rem,94vw);padding:18px}
 .rt950-config:has(.rt950-stations) .rt950-group:last-child{grid-column:1/-1}
 .rt950-config:has(.rt950-stations) .rt950-group:last-child .rt950-form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))}
 @media(max-width:480px){.rt950-fields label{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}}
+
+/* Shared programmer layout */
+.hamrx-mark{display:flex;align-items:center;font-size:22px;font-weight:700;letter-spacing:-.8px;white-space:nowrap}
+.hamrx-mark b{color:var(--blue)}
+.hamrx-mark span{display:flex;gap:3px;align-items:center;margin-right:9px}
+.hamrx-mark i{width:3px;height:10px;border-radius:3px;background:var(--blue)}
+.hamrx-mark i:nth-child(even){height:20px}
+.hamrx-mark i:nth-child(3){height:30px}
+.topbar .brand>.hamrx-mark{gap:0;flex-wrap:nowrap}
+.hamrx-sidebar[hidden],.hamrx-sidebar [hidden],.hamrx-sidebar #tabs button:last-child{display:none!important}
+aside.hamrx-sidebar{display:flex;flex-direction:column;gap:0;padding:0 10px 10px;overflow-y:auto}
+.hamrx-sidebar details{flex:none;border-bottom:1px solid var(--border);padding:2px 0}
+.hamrx-sidebar summary{list-style:none;cursor:pointer;padding:3px 8px;color:var(--muted);font-size:11px;letter-spacing:1.25px;text-transform:uppercase;font-weight:700}
+.hamrx-sidebar summary:after{content:'+';float:right}
+.hamrx-sidebar details[open] summary:after{content:'−'}
+.hamrx-sidebar details button,.hamrx-sidebar #tabs button{display:block;width:100%;text-align:left;padding:2px 7px;min-height:23px;font-size:13px;line-height:1.2;white-space:normal}
+.hamrx-sidebar details button:not(.active):not(:hover){background:transparent;border-color:transparent;color:var(--text)}
+.hamrx-sidebar details button[data-file-icon]:not([hidden]){display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:3px;align-items:baseline}
+.hamrx-sidebar button[data-file-icon]::before{content:attr(data-file-icon);text-align:center}
+@media(pointer:coarse){.hamrx-sidebar details button,.hamrx-sidebar #tabs button{min-height:34px}}
+.hamrx-sidebar #tabs{display:block}
+.hamrx-sidebar details .header-connect{display:block;margin:0}
+.hamrx-sidebar .header-connect .connection{display:flex;align-items:center;padding:3px 7px;gap:6px}
+.hamrx-sidebar .connection strong{font-size:13px;color:var(--muted)}
+.hamrx-sidebar #linkDot,.hamrx-sidebar #connectionHint[hidden]{display:none!important}
+.hamrx-sidebar .connection strong{color:light-dark(#68717d,#949ca7)}
+.hamrx-sidebar .is-online .connection strong{color:light-dark(#00a83b,#42ff74)}
+.hamrx-sidebar #connectionHint.bluetooth-method{color:light-dark(#005bcc,#59adff);font-weight:600}
+.hamrx-sidebar .is-online #connectionHint{display:block;margin-top:3px}
+.hamrx-sidebar #connectionHint{white-space:normal;font-size:12px}
+.hamrx-sidebar .bluetooth-status{width:18px}
+.hamrx-sidebar .gps-reminder{font-size:12px;line-height:1.25;margin:3px 8px;color:var(--warning-text)!important}
+.hamrx-sidebar #connect{color:var(--blue)}
+.hamrx-sidebar .side-bottom{padding-top:8px}
+@media(max-width:750px){
+ aside.hamrx-sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;max-height:none}
+ .hamrx-sidebar .side-bottom{grid-column:1/-1}
+ .topbar .brand{flex-wrap:wrap}
+ .topbar .hamrx-mark{font-size:18px}
+}
+
+/* Keep the original connection block out of the header during module startup. */
+.topbar .header-connect{display:none}
+.hamrx-sidebar :is(details,summary,button,nav,.side-bottom,.connection,.connection>div){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.hamrx-sidebar .credit-links{gap:3px 8px}
+.hamrx-sidebar .credit-links a{white-space:nowrap}
+.hamrx-sidebar .connection strong,.hamrx-sidebar .gps-reminder{white-space:normal}
+.hamrx-sidebar #uv32UatFirmware{line-height:1.25;padding:6px 5px;text-align:center;text-wrap:balance}
+.radio-picker:has(option[value="d868uv"]:checked) .radio-brand-crop{display:block;visibility:hidden}
+@media(min-width:751px){
+ .hamrx-sidebar{scrollbar-width:thin}
+ .hamrx-sidebar .credit-links{font-size:11px}
+}
+@media(min-width:751px) and (max-height:860px) and (pointer:fine){
+ .hamrx-sidebar details{padding:0}
+ .hamrx-sidebar summary{padding-block:2px}
+ .hamrx-sidebar details button,.hamrx-sidebar #tabs button{padding-block:1px;min-height:21px}
+ .hamrx-sidebar .side-bottom{padding-top:2px}
+ .hamrx-sidebar .credit-links{margin-top:2px}
+ .hamrx-sidebar #uv32UatFirmware{margin-block:3px;padding-block:4px}
+}

@@ -12,7 +12,7 @@ export async function writeUv32Bluetooth(radio,baseline,editedImage,{
  signal, stage=()=>{}, progress=()=>{},fileSettings=null
 }={}){
  if(radio.busy||radio.connecting)throw Error('Another radio operation is already running');
- if(!radio.connected)throw Error('Use Connect at the top before writing to the UV-32.');
+ if(!radio.connected)throw Error('Bluetooth disconnected. Select Write Bluetooth to reconnect.');
  const original=uv32WorkspaceImage(baseline?.kind==='uv32-cable-full-read-v1'?openUv32Capture(baseline):baseline);
  const patches=uv32BluetoothFieldChanges(original,editedImage,fileSettings);
  const addresses=[...new Set(patches.map(patch=>patch.address))];
@@ -114,7 +114,7 @@ export async function writeUv32Bluetooth(radio,baseline,editedImage,{
   let context='No blocks sent.';
   if(report.acknowledged===report.totalBlocks){
    context=`All ${report.totalBlocks} write blocks acknowledged.`;
-   if(!radio.connected)context+=' Use Connect to reconnect.';
+   if(!radio.connected)context+=' Select Write Bluetooth to reconnect.';
   }else if(report.attemptedAddress!==null){
    const address=report.attemptedAddress.toString(16).padStart(4,'0').toUpperCase();
    context=`${report.acknowledged}/${report.totalBlocks} blocks acknowledged, last attempted 0x${address}.`;

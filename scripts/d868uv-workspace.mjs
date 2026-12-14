@@ -40,6 +40,7 @@ export function createD868Workspace({run,refresh,message,fileTools}){
   };
   const save=button('↧ Save channel backup',()=>fileTools.save(JSON.stringify(original),'AT-D868UV-channels.json','application/json'));
   save.title='Save the original channel records from this read.';
+  open.id='d868Open';save.id='d868Save';read.id='d868Read';
   for(const control of [open,input,save,read]){control.hidden=true;byId('uatUv32Import').before(control);}
   const mhz=value=>value===null?'—':(value/1e6).toFixed(5);
 
@@ -78,7 +79,7 @@ export function createD868Workspace({run,refresh,message,fileTools}){
 
   function render(){
     if(!active)return;
-    byId('brandTitle').textContent='Ham-Rx AnyTone AT-D868UV';
+    byId('brandTitle').textContent='AnyTone AT-D868UV';
     document.documentElement.dataset.screen=view==='Channels'?'channels':'other';
     byId('tabs').replaceChildren(...['Channels','Radio & help'].map(title=>{
       const b=button(title,()=>{view=title;render();});
@@ -116,9 +117,7 @@ export function createD868Workspace({run,refresh,message,fileTools}){
   }
   return {
     select(selected){
-      if(active&&!selected)byId('brandRadioImage').parentElement.hidden=false;
       active=selected;if(!active)return;
-      byId('brandRadioImage').parentElement.hidden=true;
       view='Channels';render();message(status);
     },
     connect:()=>read.click(),

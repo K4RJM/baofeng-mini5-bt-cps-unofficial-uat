@@ -89,7 +89,7 @@ export function createRt950Workspace({run,refresh,message,fileTools,profile=rt95
  const deviceKey=device=>device?.id||device;
  const radioState=()=>radios.get(deviceKey(link?.device));
  const hasWorkspace=()=>hasChannelImage||!!draft.overflow?.length||!sameImage(emptyImage,draft)||!!radioState()?.pending?.length||!!radios.get(lastCablePort)?.pending?.length||!sameImage(base,draft);
- let status='Choose the firmware layout shown in Menu › About. Connect to read your radio, or edit channels here.';
+ let status='Choose the firmware layout shown in Menu › About. Choose Read Bluetooth or edit channels here.';
  const note=text=>{status=text;if(active)message(text);};
  function download(image,name){if(image)fileTools.save(saveBackup(image,layout,profile,!hasChannelImage&&image===draft&&!!image.replaceChannelList),name,'application/json');}
  function commit(next,text,repaint=true){
@@ -123,8 +123,8 @@ export function createRt950Workspace({run,refresh,message,fileTools,profile=rt95
   await action(port);
  }
  async function readRadio(port){
+  if(!port&&!link?.device?.gatt.connected)await chooseRadio();
   const session=link,key=port??deviceKey(session?.device);
-  if(!port&&!session?.device?.gatt.connected)throw Error('Use Connect at the top before reading.');
   const uncertain=!!radios.get(key)?.pending?.length;
   const merge=!uncertain&&(restoreFile||!!draft.overflow?.length||!sameImage(base,draft));
   if(uncertain&&!confirm('Read the current radio contents and replace the uncertain workspace? Save the workspace first to retain your edits.'))return;
@@ -256,7 +256,7 @@ export function createRt950Workspace({run,refresh,message,fileTools,profile=rt95
  }
  function render(){
   if(!active)return;
-  $('brandTitle').textContent='Ham-Rx '+profile.name;
+  $('brandTitle').textContent=profile.name;
   document.documentElement.dataset.screen=screen==='Channels'?'channels':'other';
   $('tabs').replaceChildren(...Object.entries(pages).map(([s,icon])=>{
    const b=button(icon+' '+s,()=>{screen=s;render();});b.classList.toggle('active',s===screen);if(s===screen)b.setAttribute('aria-current','page');return b;
@@ -466,9 +466,9 @@ export function createRt950Workspace({run,refresh,message,fileTools,profile=rt95
     holder.hidden=false;holder.querySelector('svg')?.remove();holder.classList.remove('rt950-brand-image');
    }
    active=selected;if(!active)return;
-   holder.hidden=profile.id!=='rt950pro';
+   holder.hidden=false;
    if(!holder.hidden&&!holder.querySelector('svg')){
-    const photo=rt950Photo(image.ownerDocument,'rt950-picker-housing');
+    const photo=rt950Photo(image.ownerDocument,'rt950-picker-housing',profile.id==='bj9000');
     photo.setAttribute('aria-hidden','true');holder.append(photo);
    }
    holder.classList.remove('uv32-brand-image');holder.classList.add('rt950-brand-image');
@@ -487,7 +487,7 @@ export function createRt950Workspace({run,refresh,message,fileTools,profile=rt95
    const source=(radioState()?.pending?.length||radios.get(lastCablePort)?.pending?.length)?'Write incomplete':restoreFile?(draft.factoryDat?'Radtel CPS DAT':profile.short+' backup'):original?profile.short+' radio read':profile.short+' workspace';
    $('sourceTag').textContent=source;
    dat.disabled=busy||!!draft.overflow?.length;dat.title=draft.overflow?.length?capacityMessage():'Download a native RT-950 Pro factory CPS file.';
-   read.disabled=busy||!connected;write.disabled=busy||!!draft.overflow?.length||!navigator.bluetooth||!window.isSecureContext||!hasWorkspace();
+   read.disabled=busy||!navigator.bluetooth||!window.isSecureContext;write.disabled=busy||!!draft.overflow?.length||!navigator.bluetooth||!window.isSecureContext||!hasWorkspace();
    write.title=hasWorkspace()?'Send the current workspace over Bluetooth.':'Open a workspace or add channels to write.';
    const serial=window.isSecureContext&&!!navigator.serial;
    cableRead.disabled=busy||!serial;
