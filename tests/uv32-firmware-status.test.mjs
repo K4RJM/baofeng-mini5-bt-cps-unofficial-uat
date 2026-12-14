@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {classicStatus,readClassicVersion} from '../scripts/uv32-uat-firmware.mjs';
+import {readUv32SerialImage} from '../scripts/uat-uv32-serial.mjs';
+import {manifest} from '../scripts/uv32-uat-loader.mjs';
+
+test('Classic compares numeric versions and never treats an unknown version as an update',()=>{
+ assert.equal(classicStatus(manifest.version),'current');
+ assert.equal(classicStatus('1.1.9','1.1.10'),'available');
+ assert.equal(classicStatus('1.2.0','1.1.99'),'newer');
+ assert.equal(classicStatus('2.0.0','1.9.9'),'newer');
+ for(const value of [null,undefined,'','1.1','1.1.1-dev','1.2.3\n','WaveX','UV32PRO'])
+  assert.equal(classicStatus(value),'unknown');
+});
+
+function cable(parts){
+ let enqueue;
+ const queries=[],encoder=new TextEncoder(),decoder=new TextDecoder();
+ const port={
+  async open({baudRate}){assert.equal(baudRate,115200);},
+  readable:new ReadableStream({start(controller){enqueue=data=>controller.enqueue(data);}}),
+  writable:new WritableStream({write(bytes){
+   const cmd=decoder.decode(bytes);
+   queries.push(cmd);
+   if(cmd==='?CLASSIC\n')for(const part of parts)enqueue(encoder.encode(part));
+   else if(cmd==='PROGRAMCOLORPROU'||cmd.startsWith('SEND!'))enqueue(Uint8Array.of(6));
+   else if(cmd==='F')enqueue(new Uint8Array(16));
+   else if(cmd==='M')enqueue(encoder.encode('UV32PRO'));
+   else{
+    assert.deepEqual([...bytes],[0x52,bytes[1],bytes[2],64]);
+    enqueue(Uint8Array.of(...bytes,...new Uint8Array(64).fill(255)));
+   }
+  }}),
+  async close(){assert.ok(!port.readable.locked&&!port.writable.locked);}
+ };
+ return {port,queries};
+}
+
+test('Checking by USB accepts only complete Classic READY replies, releases the port and never enters the loader',async()=>{
+ for(const [parts,expected] of [
+  [['#CLAS','SIC READY 1.1.40\r','\n'],'1.1.40'],
+  [['?CLASSIC\n#CLASSIC READY 1.2.0\n'],'1.2.0'],
+  [['#CLASSIC READY 1.2.3'],null],
+  [['#CLASSIC ERROR INITIALIZATION\n'],null],
+  [['other#CLASSIC READY 1.0.0\n'],null],
+  [['#CLASSIC READY 1.1.9a\n'],null],
+  [[],null]
+ ]){
+  const {port,queries}=cable(parts);
+  assert.equal(await readClassicVersion(port,25),expected);
+  assert.deepEqual(queries,['?CLASSIC\n']);
+  assert.ok(!port.readable.locked&&!port.writable.locked);
+ }
+});
+
+test('Full cable read still works for Classic and radios that ignore the optional version request',async()=>{
+ for(const [parts,expected] of [[['#CLASSIC READY 1.1.40\n'],'1.1.40'],[[],null]]){
+  const {port,queries}=cable(parts);
+  let version;
+  const report=await readUv32SerialImage(port,{beforeIdentify:async p=>{version=await readClassicVersion(p,25);}});
+  assert.equal(version,expected);
+  assert.deepEqual(queries.slice(0,2),['?CLASSIC\n','PROGRAMCOLORPROU']);
+  assert.equal(report.completedBlocks,526);
+  assert.equal(report.memoryWrites,0);
+  assert.ok(report.completed);
+ }
+});

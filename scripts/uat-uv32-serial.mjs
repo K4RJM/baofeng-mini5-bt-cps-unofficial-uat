@@ -70,7 +70,7 @@ export async function readUv32SerialImage(port,options={}){
  return readUv32SerialRegions(port,regions,options);
 }
 
-async function readUv32SerialRegions(port,regions,{signal,progress=()=>{},timeoutMs=4000,onTrace=()=>{},tracePhase='read'}={}){
+async function readUv32SerialRegions(port,regions,{signal,progress=()=>{},timeoutMs=4000,onTrace=()=>{},tracePhase='read',beforeIdentify}={}){
  if(!port||!Number.isFinite(timeoutMs)||timeoutMs<1)throw Error('A serial port and positive timeout are required');
  const totalBlocks=regions.reduce((n,[,size])=>n+size/64,0),parts=[];
  const report={kind:'uv32-cable-full-read-v1',transport:'Web Serial',baudRate:UV32_SERIAL_BAUD,
@@ -89,6 +89,7 @@ async function readUv32SerialRegions(port,regions,{signal,progress=()=>{},timeou
  const send=async b=>{check();trace('tx',b);await writer.write(b);check();};
  try{
   await port.open({baudRate:UV32_SERIAL_BAUD,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});globalThis.dispatchEvent?.(new Event('hamrx-cable-open'));opened=true;
+  if(beforeIdentify){check();await beforeIdentify(port);check();}
   reader=port.readable.getReader();writer=port.writable.getWriter();
   report.stage='identifying';await send(magic);if((await exact(1))[0]!==6)throw Error('UV-32 cable identification not acknowledged');
   await send(Uint8Array.of(0x46));report.frequencyResponseHex=hex(await exact(16));

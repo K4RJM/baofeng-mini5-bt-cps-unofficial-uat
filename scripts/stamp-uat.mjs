@@ -77,13 +77,16 @@ if(!live){
  for(const file of ['uv32-uat-loader.mjs','uv32-uat-firmware.mjs'])
   await writeFile('dist/'+file,await readFile('scripts/'+file));
  let ui=await readFile('dist/uat-uv32-ui.mjs','utf8');
- ui=replaceOnce(ui,' const stageImage=',` const firmware=mountClassic(cableWrite,backupFile,()=>{
+ ui=replaceOnce(ui,' const stageImage=',` const {button:firmware,inspect}=mountClassic(cableWrite,backupFile,()=>{
   capture=null;writeDevice=null;refresh();
  });
  const stageImage=`);
+ ui=replaceOnce(ui,"group('Firmware','uv32UatFirmware')","group('Firmware Update','uv32UatFirmware')");
+ ui=replaceOnce(ui,'readUv32SerialImage(port,{signal:', 'readUv32SerialImage(port,{beforeIdentify:inspect,signal:');
  ui=replaceOnce(ui,'  cableWrite.title=capacityMessage()',`  firmware.hidden=!uv;
   firmware.disabled=busy||!!controller||!!radio.connected;
-  firmware.title=radio.connected?'Disconnect Bluetooth before installing over USB.':'Install Classic by USB cable';
+  if(radio.connected)firmware.setAttribute('aria-description','Disconnect Bluetooth to use the USB cable.');
+  else firmware.removeAttribute('aria-description');
   cableWrite.title=capacityMessage()`);
  await writeFile('dist/uat-uv32-ui.mjs',"import {mountClassic} from './uv32-uat-firmware.mjs';\n"+ui);
 }

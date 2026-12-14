@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import {manifest,validateFirmware,flashFirmware} from './uv32-uat-loader.mjs';
+import {BAUD,manifest,validateFirmware,flashFirmware} from './uv32-uat-loader.mjs';
 
 const instructions={
  validating:'Checking firmware…',
@@ -15,41 +15,109 @@ const instructions={
  stopped:'Stopping…'
 };
 
+// Only a confirmed Classic startup or a reply from the cable establishes a version.
+// A downloaded image, the CPS model ID and channel backups don't identify the firmware.
+const lastClassicKey='ham-rx.uat.uv32.lastClassic';
+const versionPattern=/^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
+
+export function classicStatus(installed,offered=manifest.version){
+ if(typeof installed!=='string'||typeof offered!=='string'||!versionPattern.test(installed)||!versionPattern.test(offered))return 'unknown';
+ const a=installed.split('.').map(Number),b=offered.split('.').map(Number);
+ for(let i=0;i<3;i++)if(a[i]!==b[i])return a[i]<b[i]?'available':'newer';
+ return 'current';
+}
+
+// The cable is already open at the Classic baud rate. Keep this separate from
+// the loader and leave the streams usable for the normal CPS handshake.
+export async function readClassicVersion(port,timeoutMs=550){
+ const reader=port.readable.getReader();
+ let writer,timer;
+ try{
+  writer=port.writable.getWriter();
+  await writer.write(new TextEncoder().encode('?CLASSIC\n'));
+  const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve({done:true}),timeoutMs);});
+  const decode=new TextDecoder('utf-8',{fatal:false});
+  let data='';
+  while(data.length<512){
+   const {value,done}=await Promise.race([reader.read(),timeout]);
+   if(done)break;
+   data+=decode.decode(value);
+   const reply=data.match(/(?:^|\n)#CLASSIC READY ([0-9.]+)\r?\n/);
+   if(reply&&versionPattern.test(reply[1]))return reply[1];
+   if(data.includes('#CLASSIC ERROR '))break;
+  }
+  return null;
+ }finally{
+  clearTimeout(timer);
+  // releaseLock detaches any outstanding read without cancelling the stream.
+  reader.releaseLock();
+  writer?.releaseLock();
+ }
+}
+
 export function mountClassic(anchor,backup,onChange){
  const button=document.createElement('button');
  button.id='uv32UatFirmware';
  button.type='button';
- button.textContent='Classic '+manifest.version;
- button.setAttribute('aria-label','Firmware · '+button.textContent);
  button.hidden=true;
+ const label=document.createElement('span'),version=document.createElement('span');
+ button.append(label,version);
  anchor.after(button);
+ let installed=null;
+ try{installed=localStorage.getItem(lastClassicKey);}catch{}
+ function render(){
+  const state=classicStatus(installed);
+  const text={unknown:'Check version',available:'Update to',current:'Current',newer:'Newer installed'}[state];
+  const display=state==='newer'?installed:manifest.version;
+  label.textContent=text;
+  version.textContent=state==='unknown'?'UAT '+display:display;
+  button.dataset.state=state;
+  button.setAttribute('aria-label','Firmware Update · '+text+' · '+(state==='unknown'?'UAT ':'Classic ')+display);
+  button.title=state==='unknown'?'Check Classic by USB or install Classic '+manifest.version:
+   'Last checked on USB: Classic '+installed+'. UAT offers Classic '+manifest.version+'.';
+ }
+ function remember(value){
+  installed=classicStatus(value)==='unknown'?null:value;
+  try{
+   if(installed)localStorage.setItem(lastClassicKey,installed);
+   else localStorage.removeItem(lastClassicKey);
+  }catch{}
+  render();
+ }
+ async function inspect(port){
+  let found=null;
+  try{
+   found=await readClassicVersion(port);
+   return found;
+  }finally{remember(found);}
+ }
+ render();
  const style=document.createElement('style');
  style.textContent=`
-  #uv32UatFirmware:enabled {
-    background:#07663f;color:#fff;border-color:#075839;font-weight:650;
+  .hamrx-sidebar #uv32UatFirmware:not([hidden]){
+    display:inline-flex;gap:.35rem;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;
+    padding:2px 6px;margin:0 0 1px 2px;max-width:calc(100% - 2px);border-radius:6px;
+    text-align:left;color:var(--text);background:transparent;border-color:transparent;
   }
-  #uv32UatFirmware:enabled:hover {background:#045233}
-  @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-    @keyframes classicReady {
-      0%,100% {box-shadow:0 0 0 0 transparent}
-      45% {background:#07834c;box-shadow:0 0 0 3px #25d98466}
+  #uv32UatFirmware span:last-child{font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
+  #uv32UatFirmware:not([data-state=available]) span:last-child{color:var(--muted)}
+  #uv32UatFirmware[data-state=unknown] span:last-child{font-size:11px}
+  .hamrx-sidebar #uv32UatFirmware:enabled:hover{border-color:var(--border);color:var(--blue)}
+  .hamrx-sidebar #uv32UatFirmware[data-state=available]:enabled{
+    color:#002811;background:#16ff69;border-color:#00bd48;font-weight:700;
+    box-shadow:0 0 0 1px #00d65266,0 0 7px #00ff6180;
+  }
+  @media (prefers-reduced-motion:no-preference) and (forced-colors:none){
+    @keyframes classicUpdate{
+      0%,100%{background:#00cc55;box-shadow:0 0 0 0 #00ed5d00,0 0 2px #00ed5d33}
+      50%{background:#30ff72;box-shadow:0 0 0 2px #00ff6155,0 0 9px #00ff61a8}
     }
-    #uv32UatFirmware.pulse:enabled:not(:hover):not(:focus-visible) {
-      animation:classicReady 1.85s ease-in-out 2;
+    .hamrx-sidebar #uv32UatFirmware[data-state=available]:enabled{
+      animation:classicUpdate 1.7s ease-in-out infinite;
     }
   }
  `;
  document.head.append(style);
- // On small screens the control can be below the fold until the user scrolls.
- if('IntersectionObserver' in window && matchMedia('(prefers-reduced-motion:no-preference)').matches){
-  const observer=new IntersectionObserver(entries=>{
-   if(!entries.some(entry=>entry.intersectionRatio>=0.65))return;
-   observer.disconnect();
-   button.classList.add('pulse');
-   setTimeout(()=>button.classList.remove('pulse'),3800);
-  },{threshold:0.65});
-  observer.observe(button);
- }
  button.onclick=()=>{
   if(button.hidden||button.disabled||document.getElementById('uv32UatDialog'))return;
   const dialog=document.createElement('dialog');
@@ -71,7 +139,9 @@ export function mountClassic(anchor,backup,onChange){
     #uv32UatDialog [role=status]{font-weight:600;overflow-wrap:anywhere}
     </style>
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
-    <p>Step between channels with Up, Down or the knob. MAIN should stay steady while only changed indicators update. Check that A and B are centered under dBm.</p>
+    <p data-version aria-live="polite"></p>
+    <button type="button" data-check>Check version by USB</button>
+    <p>The A/B meters now show just numbers and bars. The yellow divider and diagonal arrows are gone. NR Med and NR High retry the chip check if the first bit is missing.</p>
     <p class="risk"><strong>Test firmware for the Baofeng UV-32 only.</strong> This replaces the current firmware, including stock or WaveX. There is no supported return to true stock. A channel backup cannot restore factory firmware.</p>
     <p>Save your channels and edits first. Close other cable apps, exit APRS and plug in a programming cable. Use a charged battery.</p>
     <button type="button" data-backup>Save original read backup</button>
@@ -86,9 +156,45 @@ export function mountClassic(anchor,backup,onChange){
   const get=s=>dialog.querySelector(s);
   const accept=get('input'),install=get('[data-install]'),close=get('[data-close]');
   const progress=get('progress'),status=get('[role=status]'),save=get('[data-report]'),copy=get('[data-backup]');
-  let image,controller,report;
+  const check=get('[data-check]'),info=get('[data-version]');
+  let image,controller,report,checking=false;
+  function describe(){
+   const state=classicStatus(installed);
+   if(state==='unknown'){
+    info.textContent='Installed version unknown. Check by USB with Classic running, or use Read Cable. Checking does not install anything.';
+    return;
+   }
+   const note={current:'Current.',available:'Update available to '+manifest.version+'.',newer:'Newer than this UAT build. Installing it would downgrade Classic.'};
+   info.textContent='Last USB check · Classic '+installed+' · '+note[state];
+  }
+  describe();
   const warn=e=>{e.preventDefault();e.returnValue='';};
-  const sync=()=>{install.disabled=!image||!accept.checked||!!controller||button.disabled||button.hidden;};
+  const sync=()=>{
+   check.disabled=checking||!!controller||!!report||button.disabled||button.hidden||!navigator.serial||!window.isSecureContext;
+   install.disabled=checking||!!report||!image||!accept.checked||!!controller||button.disabled||button.hidden;
+  };
+  sync();
+  check.onclick=async()=>{
+   sync();if(check.disabled)return;
+   checking=true;accept.checked=false;sync();close.disabled=true;accept.disabled=copy.disabled=true;
+   info.textContent='Choose the UV-32 cable to check Classic.';
+   let port,opened=false;
+   try{
+    port=await navigator.serial.requestPort();
+    if(button.hidden||button.disabled)throw Error('The programmer is busy or the selected radio changed.');
+    await port.open({baudRate:BAUD});
+    opened=true;
+    info.textContent='Checking the installed version…';
+    if(await inspect(port))describe();
+    else info.textContent='No Classic version received. Leave APRS and check the USB cable. The installed version is unknown.';
+   }catch(e){
+    describe();
+    if(e.name!=='NotFoundError')info.textContent='Version check failed. '+e.message;
+   }finally{
+    if(opened)try{await port.close();}catch{info.textContent+=' Close this tab before using the cable again.';}
+    checking=false;close.disabled=accept.disabled=copy.disabled=false;sync();
+   }
+  };
   const update=r=>{
    progress.hidden=false;
    progress.max=manifest.pages;
@@ -101,7 +207,7 @@ export function mountClassic(anchor,backup,onChange){
   copy.onclick=()=>backup.click();
   accept.onchange=sync;
   const dismiss=()=>{dialog.close();dialog.remove();};
-  dialog.oncancel=e=>{e.preventDefault();if(!controller)dismiss();};
+  dialog.oncancel=e=>{e.preventDefault();if(!controller&&!checking)dismiss();};
   close.onclick=()=>{
    if(controller){controller.abort();close.disabled=true;status.textContent='Stopping before writing…';}
    else dismiss();
@@ -115,7 +221,7 @@ export function mountClassic(anchor,backup,onChange){
   install.onclick=async()=>{
    sync();if(install.disabled)return;
    controller=new AbortController();
-   accept.disabled=install.disabled=copy.disabled=close.disabled=true;
+   check.disabled=accept.disabled=install.disabled=copy.disabled=close.disabled=true;
    status.textContent='Choose the UV-32 cable.';
    window.addEventListener('beforeunload',warn);
    try{
@@ -125,6 +231,10 @@ export function mountClassic(anchor,backup,onChange){
     report=await flashFirmware(port,image,manifest,{signal:controller.signal,onUpdate:update});
     save.hidden=false;
     const changed=report.attemptedBlock!==null;
+    if(report.completed||changed){
+     remember(report.completed&&report.applicationReady?manifest.version:null);
+     describe();
+    }
     if(report.completed){
      status.textContent='Classic '+manifest.version+' started on the radio. Read it again before editing channels.';
     }else{
@@ -158,5 +268,5 @@ export function mountClassic(anchor,backup,onChange){
    sync();
   })().catch(e=>{status.textContent='Installation blocked. '+e.message;});
  };
- return button;
+ return {button,inspect};
 }
