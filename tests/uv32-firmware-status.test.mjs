@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {classicStatus,readClassicVersion} from '../scripts/uv32-uat-firmware.mjs';
+import {classicStatus,readClassicVersion,createClassicReader} from '../scripts/uv32-uat-firmware.mjs';
 import {readUv32SerialImage} from '../scripts/uat-uv32-serial.mjs';
 import {manifest} from '../scripts/uv32-uat-loader.mjs';
 
@@ -65,4 +65,39 @@ test('Full cable read still works for Classic and radios that ignore the optiona
   assert.equal(report.memoryWrites,0);
   assert.ok(report.completed);
  }
+});
+
+test('Only a completed read publishes the version, even if Classic replied at the beginning',async()=>{
+ const events=[];
+ const reader=createClassicReader(version=>events.push(version));
+ const old=()=>cable(['#CLASSIC READY 1.1.9\n']).port;
+ const report=await reader.readImage(old(),{progress:()=>assert.deepEqual(events,[null])});
+ assert.equal(report.completedBlocks,526);
+ assert.deepEqual(events,[null,'1.1.9']);
+ events.length=0;
+ await assert.rejects(reader.readImage(old(),{progress:n=>{if(n===4)throw Error('cable lost');}}),/cable lost/);
+ assert.deepEqual(events,[null]);
+ const abort=new AbortController();
+ await assert.rejects(reader.readImage(old(),{signal:abort.signal,progress:n=>{if(n===2)abort.abort();}}));
+ assert.deepEqual(events,[null,null]);
+ await reader.readImage(old(),{progress:n=>{if(n===3)reader.reset();}});
+ assert.ok(events.every(v=>v===null));
+});
+
+test('A fresh USB version read replaces the last result, and reset invalidates an in-flight check',async()=>{
+ let version='stale';
+ const reader=createClassicReader(found=>{version=found;});
+ const port=value=>cable(['#CLASSIC READY '+value+'\n']).port;
+ await reader.inspect(port('1.1.9'));
+ assert.equal(version,'1.1.9');
+ const check=reader.inspect(port(manifest.version));
+ assert.equal(version,null);
+ await check;
+ assert.equal(classicStatus(version),'current');
+ const pending=reader.inspect(port('1.1.9'));
+ reader.reset();
+ assert.equal(await pending,null);
+ assert.equal(version,null);
+ await reader.readImage(cable(['#CLASSIC ERROR INITIALIZATION\n']).port);
+ assert.equal(version,null);
 });

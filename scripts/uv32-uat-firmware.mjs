@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {BAUD,manifest,validateFirmware,flashFirmware} from './uv32-uat-loader.mjs';
+import {readUv32SerialImage} from './uat-uv32-serial.mjs';
 
 const instructions={
  validating:'Checking firmware…',
@@ -15,9 +16,7 @@ const instructions={
  stopped:'Stopping…'
 };
 
-// Only a confirmed Classic startup or a reply from the cable establishes a version.
-// A downloaded image, the CPS model ID and channel backups don't identify the firmware.
-const lastClassicKey='ham-rx.uat.uv32.lastClassic';
+// No persistent version cache. A different UV-32 can use the very same cable.
 const versionPattern=/^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
 
 export function classicStatus(installed,offered=manifest.version){
@@ -55,6 +54,36 @@ export async function readClassicVersion(port,timeoutMs=550){
  }
 }
 
+// Treat the version probe during Read Cable as provisional. A canceled, failed
+// or superseded transfer must never make an update appear in the sidebar.
+export function createClassicReader(showVersion){
+ let generation=0;
+ function reset(){
+  generation++;
+  showVersion(null);
+ }
+ async function inspect(port){
+  reset();
+  const id=generation,found=await readClassicVersion(port);
+  if(id!==generation)return null;
+  showVersion(found);
+  return found;
+ }
+ async function readImage(port,options={}){
+  reset();
+  const id=generation;
+  let version=null;
+  const report=await readUv32SerialImage(port,{...options,beforeIdentify:async p=>{
+   version=await readClassicVersion(p);
+  }});
+  if(id===generation&&!options.signal?.aborted&&report.completed&&report.completedBlocks===report.totalBlocks){
+   showVersion(version);
+  }
+  return report;
+ }
+ return {inspect,readImage,reset};
+}
+
 export function mountClassic(anchor,backup,onChange){
  const button=document.createElement('button');
  button.id='uv32UatFirmware';
@@ -64,33 +93,24 @@ export function mountClassic(anchor,backup,onChange){
  button.append(label,version);
  anchor.after(button);
  let installed=null;
- try{installed=localStorage.getItem(lastClassicKey);}catch{}
  function render(){
   const state=classicStatus(installed);
   const text={unknown:'Check version',available:'Update to',current:'Current',newer:'Newer installed'}[state];
   const display=state==='newer'?installed:manifest.version;
   label.textContent=text;
-  version.textContent=state==='unknown'?'UAT '+display:display;
+  version.textContent=state==='unknown'?'':display;
   button.dataset.state=state;
-  button.setAttribute('aria-label','Firmware Update · '+text+' · '+(state==='unknown'?'UAT ':'Classic ')+display);
-  button.title=state==='unknown'?'Check Classic by USB or install Classic '+manifest.version:
+  button.setAttribute('aria-label','Firmware Update · '+text+(state==='unknown'?'':' · Classic '+display));
+  button.title=state==='unknown'?'Use Read Cable or check the installed version by USB.':
    'Last checked on USB: Classic '+installed+'. UAT offers Classic '+manifest.version+'.';
  }
- function remember(value){
+ function showVersion(value){
   installed=classicStatus(value)==='unknown'?null:value;
-  try{
-   if(installed)localStorage.setItem(lastClassicKey,installed);
-   else localStorage.removeItem(lastClassicKey);
-  }catch{}
   render();
  }
- async function inspect(port){
-  let found=null;
-  try{
-   found=await readClassicVersion(port);
-   return found;
-  }finally{remember(found);}
- }
+ const {inspect,readImage,reset}=createClassicReader(showVersion);
+ window.addEventListener('pagehide',reset);
+ navigator.serial?.addEventListener?.('disconnect',reset);
  render();
  const style=document.createElement('style');
  style.textContent=`
@@ -101,19 +121,25 @@ export function mountClassic(anchor,backup,onChange){
   }
   #uv32UatFirmware span:last-child{font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
   #uv32UatFirmware:not([data-state=available]) span:last-child{color:var(--muted)}
-  #uv32UatFirmware[data-state=unknown] span:last-child{font-size:11px}
+  #uv32UatFirmware span:empty{display:none}
   .hamrx-sidebar #uv32UatFirmware:enabled:hover{border-color:var(--border);color:var(--blue)}
   .hamrx-sidebar #uv32UatFirmware[data-state=available]:enabled{
-    color:#002811;background:#16ff69;border-color:#00bd48;font-weight:700;
-    box-shadow:0 0 0 1px #00d65266,0 0 7px #00ff6180;
+    color:#001907;background:#32ff71;border-color:#008838;font-weight:700;
+    box-shadow:0 0 6px #00ed5d99;
   }
-  @media (prefers-reduced-motion:no-preference) and (forced-colors:none){
-    @keyframes classicUpdate{
-      0%,100%{background:#00cc55;box-shadow:0 0 0 0 #00ed5d00,0 0 2px #00ed5d33}
-      50%{background:#30ff72;box-shadow:0 0 0 2px #00ff6155,0 0 9px #00ff61a8}
-    }
+  /* Fade the color only. Keep the size and text steady even at peak brightness. */
+  @keyframes classicUpdate{
+    0%,100%{background-color:#00a442}
+    45%,55%{background-color:#42ff7b}
+  }
+  @media (forced-colors:none){
     .hamrx-sidebar #uv32UatFirmware[data-state=available]:enabled{
-      animation:classicUpdate 1.7s ease-in-out infinite;
+      animation:classicUpdate 1.6s ease-in-out infinite;
+    }
+  }
+  @media (prefers-reduced-motion:reduce) and (forced-colors:none){
+    .hamrx-sidebar #uv32UatFirmware[data-state=available]:enabled{
+      animation-duration:3s;box-shadow:none;
     }
   }
  `;
@@ -177,7 +203,7 @@ export function mountClassic(anchor,backup,onChange){
   sync();
   check.onclick=async()=>{
    sync();if(check.disabled)return;
-   checking=true;accept.checked=false;sync();close.disabled=true;accept.disabled=copy.disabled=true;
+   reset();checking=true;accept.checked=false;sync();close.disabled=true;accept.disabled=copy.disabled=true;
    info.textContent='Choose the UV-32 cable to check Classic.';
    let port,opened=false;
    try{
@@ -228,12 +254,12 @@ export function mountClassic(anchor,backup,onChange){
    try{
     const port=await navigator.serial.requestPort();
     if(button.disabled||button.hidden)throw Error('The programmer is busy or the selected radio changed.');
-    close.textContent='Stop';
+    reset();close.textContent='Stop';
     report=await flashFirmware(port,image,manifest,{signal:controller.signal,onUpdate:update});
     save.hidden=false;
     const changed=report.attemptedBlock!==null;
     if(report.completed||changed){
-     remember(report.completed&&report.applicationReady?manifest.version:null);
+     showVersion(report.completed&&report.applicationReady?manifest.version:null);
      describe();
     }
     if(report.completed){
@@ -269,5 +295,5 @@ export function mountClassic(anchor,backup,onChange){
    sync();
   })().catch(e=>{status.textContent='Installation blocked. '+e.message;});
  };
- return {button,inspect};
+ return {button,readImage,reset};
 }
