@@ -22,6 +22,33 @@ export function mountClassic(anchor,backup,onChange){
  button.textContent='Firmware · Classic '+manifest.version;
  button.hidden=true;
  anchor.after(button);
+ const style=document.createElement('style');
+ style.textContent=`
+  #uv32UatFirmware:enabled {
+    background:#07663f;color:#fff;border-color:#075839;font-weight:650;
+  }
+  #uv32UatFirmware:enabled:hover {background:#045233}
+  @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+    @keyframes classicReady {
+      0%,100% {box-shadow:0 0 0 0 transparent}
+      45% {background:#07834c;box-shadow:0 0 0 3px #25d98466}
+    }
+    #uv32UatFirmware.pulse:enabled:not(:hover):not(:focus-visible) {
+      animation:classicReady 1.85s ease-in-out 2;
+    }
+  }
+ `;
+ document.head.append(style);
+ // On small screens the control can be below the fold until the user scrolls.
+ if('IntersectionObserver' in window && matchMedia('(prefers-reduced-motion:no-preference)').matches){
+  const observer=new IntersectionObserver(entries=>{
+   if(!entries.some(entry=>entry.intersectionRatio>=0.65))return;
+   observer.disconnect();
+   button.classList.add('pulse');
+   setTimeout(()=>button.classList.remove('pulse'),3800);
+  },{threshold:0.65});
+  observer.observe(button);
+ }
  button.onclick=()=>{
   if(button.hidden||button.disabled||document.getElementById('uv32UatDialog'))return;
   const dialog=document.createElement('dialog');

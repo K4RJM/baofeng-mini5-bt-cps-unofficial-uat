@@ -15,7 +15,7 @@ const version=live?base:base+'-UAT.'+sha.slice(0,7);
 let html=await readFile('dist/index.html','utf8');
 if(!html.includes('<body>')||!html.includes('Version '+base))throw Error('UAT branding anchors missing');
 if(!html.includes('<h3>'+base+' ·'))throw Error('Add What’s new notes for version '+base);
-if(!live)html=html.replace('<body>','<body>\n<div role="note" style="padding:4px 18px;background:#663d00;color:#fff3d4;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;line-height:1.15"><strong>UAT · DEVELOPMENT</strong><span>Build '+version+'</span><a style="color:inherit;margin-left:auto" href="https://k4rjm.github.io/baofeng-mini5-bt-cps-unofficial/" target="_blank" rel="noopener noreferrer">Open LIVE ↗</a></div>').replace('Version '+base,'UAT · build '+version);
+if(!live)html=html.replace('<body>','<body>\n<div role="note" style="padding:4px 18px;background:#663d00;color:#fff3d4;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;line-height:1.15"><strong>UAT · DEVELOPMENT</strong><span>Build '+version+'</span><a style="color:inherit;margin-left:auto" href="https://k4rjm.github.io/ham-rx/" target="_blank" rel="noopener noreferrer">Open LIVE ↗</a></div>').replace('Version '+base,'UAT · build '+version);
 if(live)html=html.replace(/<section class="release-entry"><h3>20\.(?:3[4-9]|4[0-6]|6[6-9]) ·[^<]*<\/h3><p>[^<]*<\/p><\/section>/g,'');
 html=html.replace('href="https://github.com/K4RJM/baofeng-mini5-bt-cps-unofficial" target="_blank"','href="https://github.com/'+repository+'" target="_blank"');
 const d868Option=live?'':'<option value="d868uv">Ham-Rx AnyTone AT-D868UV</option>';
@@ -38,6 +38,16 @@ html=replaceOnce(html,'</style></head>','.uv32-channel-editor{width:min(950px,94
 html=replaceOnce(html,'</style></head>','.uv32-dtmf-local-id th{white-space:nowrap}.uv32-dtmf-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;max-width:950px;margin-top:18px}.uv32-dtmf-settings .uv32-edit-field{max-width:none}@media(max-width:700px){.uv32-dtmf-settings{grid-template-columns:1fr}}'+'</style></head>');
 html=replaceOnce(html,`<script type="module" src="app.mjs?v=${base}"></script>`,
  `<script type="module">import('./app.mjs?v=${revision}').catch(error=>{console.error(error);document.getElementById('status').textContent='Editor files could not load. Refresh this page to try again.';});</script>`);
+// Forward only the old entry page. The short UAT address loads the same
+// build, and firmware, manuals and other direct file URLs stay in place.
+if(!live){
+ html=replaceOnce(html,'<head>',`<head><meta name="robots" content="noindex"><script>
+ if(location.hostname==='k4rjm.github.io' &&
+    ['/baofeng-mini5-bt-cps-unofficial-uat/','/baofeng-mini5-bt-cps-unofficial-uat/index.html'].includes(location.pathname)){
+   location.replace('/ham-rx-uat/'+location.search+location.hash);
+ }
+ </script>`);
+}
 await writeFile('dist/index.html',html);
 let app=await readFile('dist/app.mjs','utf8');
 const bluetoothImports="import {captureUv32Channels} from './uat-uv32-read.mjs';\nimport {writeUv32Bluetooth} from './uat-uv32-write.mjs';\n";

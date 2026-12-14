@@ -54,7 +54,12 @@ export const PROFILES=Object.freeze({
  uv32:Object.freeze({label:'UV-32',prefix:'UV32PRO',identityBytes:7,modelBytes:7})
 });
 export function isUatPage(moduleUrl,pageUrl){
- try{const m=new URL(moduleUrl),p=new URL(pageUrl),root='/baofeng-mini5-bt-cps-unofficial-uat/';return m.origin==='https://k4rjm.github.io'&&p.origin===m.origin&&m.pathname===root+'uat-protocols.mjs'&&p.pathname.startsWith(root);}catch{return false;}
+ try{
+  const m=new URL(moduleUrl),p=new URL(pageUrl),root='/baofeng-mini5-bt-cps-unofficial-uat/';
+  const entry=p.pathname==='/ham-rx-uat/'||p.pathname==='/ham-rx-uat/index.html';
+  return m.origin==='https://k4rjm.github.io'&&p.origin===m.origin&&
+   m.pathname===root+'uat-protocols.mjs'&&(entry||p.pathname.startsWith(root));
+ }catch{return false;}
 }
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join(' ');
 const propertyNames=['read','write','writeWithoutResponse','notify','indicate','broadcast','authenticatedSignedWrites','reliableWrite','writableAuxiliaries'];

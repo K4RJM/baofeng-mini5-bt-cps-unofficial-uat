@@ -19,6 +19,15 @@ test('UAT protocol facts match OLA prefixes and the CHIRP 7/15-byte distinction'
  assert.deepEqual(Object.values(PROFILES).map(p=>[p.prefix,p.identityBytes]),[['5RMINI',15],['UV32PRO',7]]);
  assert.ok(Object.isFrozen(PROFILES)&&Object.values(PROFILES).every(Object.isFrozen));
 });
+test('UAT accepts the public test address only with the deployed UAT module',()=>{
+ const origin='https://k4rjm.github.io',asset=origin+'/baofeng-mini5-bt-cps-unofficial-uat/uat-protocols.mjs?v=test';
+ for(const path of ['/ham-rx-uat/','/ham-rx-uat/?radio=uv32#settings','/ham-rx-uat/index.html'])
+  assert.equal(isUatPage(asset,origin+path),true);
+ for(const path of ['/ham-rx/','/ham-rx-uat-other/','/ham-rx-uat/docs/','/ham-rx-uat/../ham-rx/'])
+  assert.equal(isUatPage(asset,origin+path),false);
+ assert.equal(isUatPage(asset,'https://example.com/ham-rx-uat/'),false);
+ assert.equal(isUatPage(origin+'/ham-rx/uat-protocols.mjs',origin+'/ham-rx-uat/'),false);
+});
 test('Protocol UI is restricted to the exact UAT origin and repository path',()=>{
  const u='https://k4rjm.github.io/baofeng-mini5-bt-cps-unofficial-uat/';
  assert.equal(isUatPage(u+'uat-protocols.mjs?v=20.34',u+'index.html'),true);

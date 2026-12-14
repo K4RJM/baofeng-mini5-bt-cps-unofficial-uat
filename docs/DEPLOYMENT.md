@@ -2,8 +2,10 @@
 
 | Environment | Site | Source repository |
 | --- | --- | --- |
-| LIVE | https://k4rjm.github.io/baofeng-mini5-bt-cps-unofficial/ | `K4RJM/baofeng-mini5-bt-cps-unofficial` |
-| UAT | https://k4rjm.github.io/baofeng-mini5-bt-cps-unofficial-uat/ | `K4RJM/baofeng-mini5-bt-cps-unofficial-uat` |
+| LIVE | https://k4rjm.github.io/ham-rx/ | `K4RJM/baofeng-mini5-bt-cps-unofficial` |
+| UAT | https://k4rjm.github.io/ham-rx-uat/ | `K4RJM/baofeng-mini5-bt-cps-unofficial-uat` |
+
+The short UAT address loads this repository’s Pages build through `ham-rx-uat/index.html` in `K4RJM/k4rjm.github.io`. The old programmer link forwards the selected radio and URL fragment. Direct links to files stay valid.
 
 Each repository has its own Pages deployment. A push to its main branch runs tests, packages the allowlisted public files, and deploys that repository's site. UAT is continuously available, not an expiring pull-request preview. Its workflow and packaging overlay are restricted to the UAT repository. It uses the repository's own GitHub Actions token; no shared token or cross-repository deployment credential is configured. LIVE's workflow is unchanged.
 

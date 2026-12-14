@@ -6,7 +6,7 @@ The radio selector supports Baofeng MINI-5, Baofeng UV-32, Radtel RT-950 Pro, an
 
 **Version 20.33.** Open native DAT, CHIRP UV-5R Mini and legacy Mini 5 Studio images; export genuine CHIRP images. **Import file** and **Append channels** are separate left-toolbar buttons for DAT, IMG, CSV, TSV, HMK and supported AnyTone RDT files. Digital channels are filtered out automatically. Import opens DAT/IMG configurations or previews channel-list replacement; Append adds channels with empty-slot previews, duplicate skipping and Undo, preserving the current radio settings. [Image compatibility, preservation limits and evidence](docs/IMG-COMPATIBILITY.md). [Channel-list formats, conversion rules and verification](docs/CSV-IMPORT.md). High-contrast text from v20.28 is retained. Compact channel editing and Radio & Help, all 23 button tutorials, expandable Known Firmware Limitations, and a locally hosted Ham-Rx PDF guide. The radio manual opens Baofeng’s official PDF in a new tab.
 
-Releases are verified in the permanent [UAT site](https://k4rjm.github.io/baofeng-mini5-bt-cps-unofficial-uat/) before publication to [LIVE](https://k4rjm.github.io/baofeng-mini5-bt-cps-unofficial/). The on-screen version and UAT banner identify the environment. [RDT support, verified samples and release/rollback evidence](docs/RDT-IMPORT.md).
+Releases are verified in the permanent [UAT site](https://k4rjm.github.io/ham-rx-uat/) before publication to [LIVE](https://k4rjm.github.io/ham-rx/). The on-screen version and UAT banner identify the environment. [RDT support, verified samples and release/rollback evidence](docs/RDT-IMPORT.md).
 
 Click a channel cell to edit in place. Tab / Shift+Tab saves and moves between cells; Enter saves; Escape cancels an unsaved entry. Checkboxes and dropdowns save immediately. The explicit **Edit** button opens the full editor with Previous / Next navigation. **+ Add channel** starts at the first empty slot; **Ins Ch** inserts above the row.
 
@@ -34,7 +34,7 @@ The VFO limitation likely involves radio firmware or the configuration format, b
 
 **Retained v20.12 correction:** Channel frequencies no longer silently disappear at 600 MHz and above during decoding. Malformed or out-of-format channel frequencies are rejected; failed reads retain raw diagnostics and the previous workspace. This corrects F07's representation defect, not hardware band limits. At that historical release, seven findings were corrected and eight remained open. F02 corrections are retained; F03 packing and Bluetooth transaction behavior are unchanged. See the [remediation tracker](docs/AUDIT-REMEDIATION.md), [F07 evidence and radio-test checklist](docs/F07-EVIDENCE-2026-10-15.md) and [verification](docs/VERIFICATION.md).
 
-[Open LIVE](https://k4rjm.github.io/baofeng-mini5-bt-cps-unofficial/) · [Open UAT for future development](https://k4rjm.github.io/baofeng-mini5-bt-cps-unofficial-uat/). The deployments use separate repositories; see [promotion and rollback](docs/DEPLOYMENT.md).
+[Open LIVE](https://k4rjm.github.io/ham-rx/) · [Open UAT for future development](https://k4rjm.github.io/ham-rx-uat/). The deployments use separate repositories; see [promotion and rollback](docs/DEPLOYMENT.md).
 
 ## Earlier releases
 
@@ -108,7 +108,7 @@ Open `http://127.0.0.1:8726`. Serving is required for modules; double-clicking i
 
 Commit to `K4RJM/baofeng-mini5-bt-cps-unofficial`. In **Settings → Pages**, choose **GitHub Actions**. The workflow tests pull requests and deploys from main after passing tests and packaging. Only allowlisted public files are uploaded; tests, private DAT files and captures are excluded.
 
-Live site: [Ham-Rx Baofeng Mini-5](https://k4rjm.github.io/baofeng-mini5-bt-cps-unofficial/). A particular release is deployed only after its GitHub Actions run succeeds. No paid server, secret or shared token required. All assets use relative paths for repository-subpath hosting. `npm run package` prepares dist/.
+Live site: [Ham-Rx Baofeng Mini-5](https://k4rjm.github.io/ham-rx/). A particular release is deployed only after its GitHub Actions run succeeds. No paid server, secret or shared token required. All assets use relative paths for repository-subpath hosting. `npm run package` prepares dist/.
 
 ## Verification and provenance
 
