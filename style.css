@@ -208,6 +208,10 @@ dialog#appendDialog.csv-import-dialog{width:min(1160px,96vw);padding:18px}
 .uv32-bank-name{flex-direction:row;gap:7px;margin:0}.uv32-bank-name input{width:16ch;min-height:26px;padding:3px 6px;font-size:12px}
 .uv32-bank-bar button{padding:3px 8px;min-height:26px;font-size:12px}
 .uv32-bank-nav span{min-width:5ch;text-align:center;font-variant-numeric:tabular-nums}.uv32-bank-count{margin-left:auto}
+.uv32-scan-limits{grid-column:1/-1}
+.uv32-limit-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:center;gap:8px;margin-bottom:5px}
+.uv32-limit-error:not(:empty){color:var(--danger,#c73535);margin:5px 0}
+@media(max-width:900px){.uv32-limit-form{grid-template-columns:1fr}}
 .uv32-vfo-grid .card{margin:0;padding:10px 14px}.uv32-vfo-grid .card h3{margin:0 0 7px}
 .uv32-vfo-grid .uv32-edit-field{display:grid;grid-template-columns:minmax(9em,0.85fr) minmax(0,1.15fr);align-items:center;gap:8px;margin:3px 0;max-width:none}
 .uv32-vfo-grid .uv32-edit-field span{min-width:0;text-align:right;font-size:12px}

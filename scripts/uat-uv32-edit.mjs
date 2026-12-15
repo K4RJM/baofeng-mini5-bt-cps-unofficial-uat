@@ -106,6 +106,18 @@ export function editUv32Dtmf(source,{number,field,value}){assertImage(source);co
 
 // Factory CPS and CHIRP agree on these direct settings offsets and options.
 
+export function editUv32ScanLimits(source,lower,upper){
+ assertImage(source);
+ const pair=[lower,upper].map(v=>String(v).trim());
+ if(pair.some(v=>!/^[1-5][0-9]{2}$/.test(v)))throw Error('Enter whole MHz from 100 to 599 for both limits.');
+ const [lo,hi]=pair.map(Number);
+ if(lo>hi)throw Error('The lower limit must be less than or equal to the upper limit.');
+ const image=new Uint8Array(source);
+ const words=new DataView(image.buffer);
+ words.setUint16(0x806c,lo,true);
+ words.setUint16(0x806e,hi,true);
+ return image;
+}
 export function editUv32Setting(source,name,value){assertImage(source);const spec=UV32_SETTING_OPTIONS[name];if(!spec)throw Error('This setting is not mapped for editing');const b=new Uint8Array(source),n=choice(value,spec.values,name),at=0x8040+spec.offset;if(spec.nibble==='low')b[at]=(b[at]&240)|n;else if(spec.nibble==='high')b[at]=(b[at]&15)|(n<<4);else b[at]=n;return b;}
 
 export function editUv32Vfo(source,side,field,value){

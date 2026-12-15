@@ -95,7 +95,7 @@ export function createUv32Workspace({document:d,select,getCapture,onEdit,onUndo,
    if(spec){const current=String(raw??'');const control=el('select');control.setAttribute('aria-label',name);if(SETTING_HELP[name])control.title=SETTING_HELP[name];for(const choice of spec.values){const option=el('option','',choice);option.value=choice;control.append(option);}if(!spec.values.includes(current)){const option=el('option','',current);option.value=current;control.prepend(option);}control.value=current;control.onchange=()=>apply(()=>onEdit('setting',{name,value:control.value}));cell.append(control);}
    else cell.append(output);row.append(label,cell);column.append(row);
   }grid.append(column);}
-  const used=new Set(cpsColumns.flat().map(name=>cpsAliases[name]??name));used.add('Work Modes');
+  const used=new Set(cpsColumns.flat().map(name=>cpsAliases[name]??name));used.add('Work Modes');used.add('VFO Scan Min');used.add('VFO Scan Max');
   const extras=fields.filter(([name])=>!used.has(name));
   const details=el('details','uv32-cps-extras');details.append(el('summary','','Additional captured settings'),pairs(extras));
   const wrap=el('div','uv32-cps-function');wrap.append(grid,details);return wrap;
@@ -119,6 +119,32 @@ export function createUv32Workspace({document:d,select,getCapture,onEdit,onUndo,
    const card=box('Radio Function');card.append(radioFunction(readout.functionFields));content.append(card);
   }else if(section==='VFO A / B'){
    const wrap=el('div','uv32-vfo-grid');for(const [name,fields] of [['VFO A',readout.vfoA],['VFO B',readout.vfoB]]){const card=box(name),side=name.slice(-1);for(const [key,value] of fields){if(key==='Offset bytes'){const bytes=String(value).split(' ').map(x=>parseInt(x,16));const offset=bytes.every(x=>x>=0&&x<=9)?(Number(bytes.join(''))/1000).toFixed(3):value;card.append(field('Offset MHz',offset,v=>onEdit('vfo',{side,field:'Offset MHz',value:v})));continue;}if(['Frequency MHz','RX tone code','TX tone code','Busy Lock','Power code','Bandwidth','FHSS','Signalling code','Offset direction code','Step code','SQ Mode code'].includes(key)){const shown=key==='Power code'?['High','Low','Medium'][value]??value:value;const options=key==='Busy Lock'||key==='FHSS'?['Off','On']:key==='Bandwidth'?['Wide','Narrow']:key==='Power code'?['High','Low','Medium']:null;card.append(field(key,shown,v=>onEdit('vfo',{side,field:key,value:v}),options));}else card.append(pairs([[key,value]]));}wrap.append(card);}content.append(wrap);
+   const limits=box('VFO scan limits');
+   limits.classList.add('uv32-scan-limits');
+   const values=new Map(readout.functionFields);
+   const form=el('form','uv32-limit-form');
+   form.noValidate=true;
+   const error=el('div','uv32-limit-error');
+   error.setAttribute('role','alert');
+   const inputs=['Min','Max'].map((key,i)=>{
+    const title=i?'Upper limit (MHz)':'Lower limit (MHz)';
+    const label=el('label','uv32-edit-field');
+    const input=el('input');
+    input.type='text';input.inputMode='numeric';input.setAttribute('aria-label',title);
+    input.value=String(values.get('VFO Scan '+key)??'');
+    input.oninput=()=>{error.textContent='';};
+    label.append(el('span','',title),input);form.append(label);
+    return input;
+   });
+   const submit=el('button','','Apply limits');submit.type='submit';submit.disabled=!capture?.readout;
+   form.append(submit);
+   form.onsubmit=e=>{
+    e.preventDefault();
+    try{onEdit('scanLimits',{lower:inputs[0].value,upper:inputs[1].value});render();}
+    catch(err){error.textContent=err.message;}
+   };
+   limits.append(form,error,el('small','','Shared by A and B. Enter whole MHz from 100 to 599. The upper limit includes the entire MHz. Apply, then write to the radio.'));
+   wrap.append(limits);
   }else if(section==='DTMF'){
 
    const card=box('DTMF'),scroll=el('div','dtmf-scroll'),table=el('table','dtmf-table');

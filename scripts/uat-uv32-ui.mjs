@@ -10,7 +10,7 @@ import {readUv32ChirpImage,saveUv32ChirpImage,planUv32Import,stageUv32Import,edi
 import {readUv32Dat,writeUv32Dat} from './uv32-dat.mjs';
 import {applyUv32Dat,datChannelsForUv32,updateUv32Dat,UV32_DAT_SETTING_OFFSETS} from './uv32-dat-image.mjs';
 import {UV32_CHANNEL_BYTES} from './uv32-codec.mjs';
-import {uv32ChannelFrequencyError,uv32WorkspaceImage,uv32ChannelCaptureImage,uv32ImageFromHex,uv32ImageToHex,uv32Preview,editUv32Channel,moveUv32Channel,insertUv32Channel,editUv32ZoneName,editUv32Dtmf,editUv32Setting,editUv32Vfo,uv32BluetoothFieldChanges,changedUv32Blocks} from './uat-uv32-edit.mjs?v=20.56';
+import {uv32ChannelFrequencyError,uv32WorkspaceImage,uv32ChannelCaptureImage,uv32ImageFromHex,uv32ImageToHex,uv32Preview,editUv32Channel,moveUv32Channel,insertUv32Channel,editUv32ZoneName,editUv32Dtmf,editUv32Setting,editUv32ScanLimits,editUv32Vfo,uv32BluetoothFieldChanges,changedUv32Blocks} from './uat-uv32-edit.mjs?v=20.56';
 
 export function installUv32Reader({radio,run,connect,message,refresh,renderMini5,workspaceStatus,bluetooth,fileTools,createD868Workspace}){
  const d=document,$=id=>d.getElementById(id),select=$('uatProtocol');
@@ -55,7 +55,7 @@ export function installUv32Reader({radio,run,connect,message,refresh,renderMini5
   }else if(kind==='channel'&&payload.number>1000){
    nextPending=editPendingUv32Channel(pending,payload.number,payload.patch);
   }else{
-   const actions={channel:()=>editUv32Channel(editedImage,payload.number,payload.patch),move:()=>moveUv32Channel(editedImage,payload.from,payload.to),insert:()=>insertUv32Channel(editedImage,payload.number),zone:()=>editUv32ZoneName(editedImage,payload.number,payload.value),dtmf:()=>editUv32Dtmf(editedImage,payload),setting:()=>editUv32Setting(editedImage,payload.name,payload.value),vfo:()=>editUv32Vfo(editedImage,payload.side,payload.field,payload.value)};
+   const actions={scanLimits:()=>editUv32ScanLimits(editedImage,payload.lower,payload.upper),channel:()=>editUv32Channel(editedImage,payload.number,payload.patch),move:()=>moveUv32Channel(editedImage,payload.from,payload.to),insert:()=>insertUv32Channel(editedImage,payload.number),zone:()=>editUv32ZoneName(editedImage,payload.number,payload.value),dtmf:()=>editUv32Dtmf(editedImage,payload),setting:()=>editUv32Setting(editedImage,payload.name,payload.value),vfo:()=>editUv32Vfo(editedImage,payload.side,payload.field,payload.value)};
    if(!actions[kind])throw Error('Unknown UV-32 edit');
    next=actions[kind]();
   }
