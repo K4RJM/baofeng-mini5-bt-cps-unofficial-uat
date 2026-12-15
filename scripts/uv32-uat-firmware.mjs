@@ -168,6 +168,7 @@ export function mountClassic(anchor,backup,onChange){
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
+    <p><strong>1.1.56 · FM receive sweep.</strong> On a BK4819 radio, the optional USB test temporarily retunes within ±5 kHz of a parked wide FM channel on 2 m or 70 cm. Each pair ends at center. The radio may miss audio and respond more slowly during the test. Keep PTT released. No calibration or channel data is written by the sweep.</p>
     <p><strong>1.1.55 · FM scan diagnostics.</strong> Adds USB receiver logging during channel scans. A special diagnostic client can record frequency and mode changes. Logging can affect scan timing. Keep PTT released during a capture. FM tuning, squelch and audio settings remain unchanged.</p>
     <p><strong>1.1.54 · Indoor airband trial.</strong> On BK4819 radios, park on VHF airband in Auto (AM), AM or AM Narrow with Dual Watch off and squelch 1. Classic now checks signal strength, noise and glitches when the carrier flag drops. Squelch 2 keeps its previous behavior. The change targets missing and interrupted audio. It does not filter hiss from speech.</p>
     <p><strong>Existing Classic radios only.</strong> USB receiver logging and external chip backup remain available. A connected USB client can read private radio data. Use a trusted PC and keep backups private. Flashing replaces the installed firmware.</p>
