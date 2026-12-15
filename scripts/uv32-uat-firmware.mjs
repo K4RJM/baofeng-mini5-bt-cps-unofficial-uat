@@ -168,8 +168,8 @@ export function mountClassic(anchor,backup,onChange){
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
-    <p><strong>1.1.58 · Scan and display.</strong> Scanning requires Squelch Level 1–5. If it is Off, the radio prompts you to set it. The S-meter is slightly narrower and centered. The battery, MAIN and A/B line up on the left.</p>
-    <p>Based on Classic 1.1.57 with experimental APRS and USB KISS. The earlier USB sweep and logging tools are excluded. Back up your radio before installing.</p>
+    <p><strong>1.1.59 · Receiver diagnostics (UAT only).</strong> Adds read-only RX3 monitoring over the programming cable to Classic 1.1.58. AM and FM receiver settings are unchanged. This build has no frequency sweep.</p>
+    <p>Back up your radio before installing. After verification, close the programmer before starting a ten-minute capture on your PC. The capture logs receiver readings without recording audio.</p>
     <p><strong>AM Narrow (AMN) is available for comparison.</strong> Select Radio Settings → Receive → RX Mode → AM Narrow on the side you want to hear. Compare with AM at the same volume. This narrows the receive filter and keeps the same speaker gain. If voices sound less clear, switch back to Auto. Saved channels are unchanged.</p>
     <p><strong>Upper sideband (USB) reception is experimental.</strong> Choose Receive → RX Mode → USB on the selected A/B side. In VFO mode, tune in 100 Hz steps with the knob or arrows. The radio keeps your scan step and saved channel bandwidth. Choose Auto or restart to return to normal tuning.</p>
     <p>Auto uses AM from 108 to below 137 MHz and from 225 to below 400 MHz. Both AM and USB are receive only. USB here means upper sideband, separate from the programming cable.</p>
