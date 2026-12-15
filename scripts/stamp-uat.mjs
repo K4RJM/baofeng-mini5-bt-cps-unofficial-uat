@@ -73,6 +73,7 @@ const bluetoothModules=['uat-protocols.mjs','uat-uv32-read.mjs','uat-uv32-write.
 for(const file of [...wiredModules,...bluetoothModules,'cps-nrbf.mjs','rt950-native-defaults.mjs','rt950-native.mjs','rt950-models.mjs','rt950-serial.mjs','rt950-import.mjs','rt950-core.mjs','rt950-channels.mjs','rt950-workspace.mjs','rt950-factory.mjs','rt950-forms.mjs','rt950-help.mjs','rt950-sections.mjs','radio-bookmark.mjs','uv32-codec.mjs','uv32-files.mjs','uv32-dat.mjs','uv32-dat-image.mjs','uat-uv32-image.mjs','uat-uv32-serial.mjs','uat-uv32-capture.mjs','uat-uv32-edit.mjs','uat-uv32-help.mjs','uat-uv32-tones.mjs','uat-uv32-workspace.mjs','uat-uv32-ui.mjs'])await writeFile('dist/'+file,await readFile('scripts/'+file,'utf8'));
 if(!live){
  const {manifest}=await import('./uv32-uat-loader.mjs');
+ await writeFile('dist/docs/UI-OFL.txt',await readFile('docs/UI-OFL.txt'));
  await writeFile('dist/'+manifest.binary,await readFile(manifest.binary));
  for(const file of ['uv32-uat-loader.mjs','uv32-uat-firmware.mjs'])
   await writeFile('dist/'+file,await readFile('scripts/'+file));
