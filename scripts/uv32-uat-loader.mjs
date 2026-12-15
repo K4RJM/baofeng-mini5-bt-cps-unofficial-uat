@@ -43,7 +43,7 @@ function packFrame(cmd, arg, data) {
 
 const LOADER_REFERENCE = {"project": "WaveX UV-32", "license": "GPL-3.0", "commit": "177f0c0f114f2914e56af740c8b5e8984aa174b6", "path": "index.html", "sha256": "074b21c26711de13cecb97841ac50d3ce9d19272de2545c492d1f0bc09966c39", "local_reference_sha256": "4c185f3038af9e709f238c9dd8732c1587c5a7578aaf32b9c0f75ad12ab4cc8b", "retained_functions": ["crc16", "scramble", "packFrame"], "adaptations": "Classic-only embedded payload, SHA/vector/bounds checks, no retry after uncertain page outcome, explicit application readiness query, local progress/report UI"};
 const APP_START = 0x08001000, APP_END = 0x0801f000;
-const VERSION = '1.1.48';
+const VERSION = '1.1.49';
 // First installation can erase settings banks and stream the captured seed.
 // At most 24 nine-byte queries fit below the radio's 256-byte startup queue.
 const DEFAULT_TIMING = Object.freeze({look:8000,find:150000,enterEvery:30,settle:120,
@@ -292,4 +292,4 @@ export async function installMascot(link,report){
   }
   return 'verified';
 }
-export const manifest=Object.freeze({"version": "1.1.48", "binary": "Ham-Rx_Classic_1.1.48_UAT.bin", "sha256": "19cda474924bdc2cc0e8e55c14e8f89ee1491000dfe473214662e081d6f5f6e2", "bytes": 120508, "pages": 118, "stackPointer": 536879104, "resetVector": 134221841, "applicationStart": 134221824, "applicationEndExclusive": 134344704});
+export const manifest=Object.freeze({"version": "1.1.49", "binary": "Ham-Rx_Classic_1.1.49_UAT.bin", "sha256": "c3aaf26d9e354cce23d08cf69026561ff2ea047472db6dbc089c5c13c9df7e1a", "bytes": 120548, "pages": 118, "stackPointer": 536879104, "resetVector": 134221841, "applicationStart": 134221824, "applicationEndExclusive": 134344704});
