@@ -292,4 +292,4 @@ export async function installMascot(link,report){
   }
   return 'verified';
 }
-export const manifest=Object.freeze({"version": "1.1.58", "binary": "Ham-Rx_Classic_1.1.58_UAT.bin", "sha256": "765a5b56269259bb8205714c7d0028a368fcafceba60e850fc743c49bebc1a94", "bytes": 121796, "pages": 119, "stackPointer": 536879104, "resetVector": 134221841, "applicationStart": 134221824, "applicationEndExclusive": 134344704});
+export const manifest=Object.freeze({"version": "1.1.58", "binary": "Ham-Rx_Classic_1.1.58_UAT.bin", "sha256": "a149192468e0ef9ed2cb2fbce216e6d8bac930d5f7e2f59888815e7e393b2db8", "bytes": 121988, "pages": 120, "stackPointer": 536879104, "resetVector": 134221841, "applicationStart": 134221824, "applicationEndExclusive": 134344704});

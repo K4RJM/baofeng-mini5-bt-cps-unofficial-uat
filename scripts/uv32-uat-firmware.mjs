@@ -168,7 +168,7 @@ export function mountClassic(anchor,backup,onChange){
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
-    <p><strong>1.1.58 · Scan fix.</strong> With Squelch Off, scanning now waits for a real signal. The receiver uses its Level 1 detector while scanning and returns to open audio when scanning stops. Your saved squelch level stays unchanged.</p>
+    <p><strong>1.1.58 · Scan and display.</strong> Scanning requires Squelch Level 1–5. If it is Off, the radio prompts you to set it. The S-meter is slightly narrower and centered. The battery, MAIN and A/B line up on the left.</p>
     <p>Based on Classic 1.1.57 with experimental APRS and USB KISS. The earlier USB sweep and logging tools are excluded. Back up your radio before installing.</p>
     <p><strong>AM Narrow (AMN) is available for comparison.</strong> Select Radio Settings → Receive → RX Mode → AM Narrow on the side you want to hear. Compare with AM at the same volume. This narrows the receive filter and keeps the same speaker gain. If voices sound less clear, switch back to Auto. Saved channels are unchanged.</p>
     <p><strong>Upper sideband (USB) reception is experimental.</strong> Choose Receive → RX Mode → USB on the selected A/B side. In VFO mode, tune in 100 Hz steps with the knob or arrows. The radio keeps your scan step and saved channel bandwidth. Choose Auto or restart to return to normal tuning.</p>
@@ -292,7 +292,7 @@ export function mountClassic(anchor,backup,onChange){
    return;
   }
   (async()=>{
-   const response=await fetch(new URL(manifest.binary,import.meta.url),{cache:'no-store'});
+   const response=await fetch(new URL(manifest.binary+'?v='+manifest.sha256,import.meta.url),{cache:'no-store'});
    if(!response.ok)throw Error('Firmware unavailable. Reload the programmer and try again.');
    const bytes=new Uint8Array(await response.arrayBuffer());
    await validateFirmware(bytes,manifest);
