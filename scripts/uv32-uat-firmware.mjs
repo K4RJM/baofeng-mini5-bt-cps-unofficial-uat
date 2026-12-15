@@ -11,6 +11,7 @@ const instructions={
  flashing:'Writing firmware. Keep the radio on and the cable connected.',
  restarting:'Restarting the radio…',
  'checking-application':'Waiting for Classic to start. Allow up to two minutes.',
+ artwork:'Checking startup artwork. Keep the cable connected.',
  complete:'Startup confirmed. Closing the port…',
  failed:'Waiting for the port to close…',
  stopped:'Stopping…'
@@ -167,8 +168,8 @@ export function mountClassic(anchor,backup,onChange){
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
-    <p>Quiet channels scan faster. The light under Scanning advances once per channel. A possible signal still gets extra listening time. The Dual Watch subchannel is a darker gray.</p>
-    <p>Choose Classic, NR Filter 2, NR Low, Voice Band or Voice + NR under Receive → Audio Profile or use a key assigned to Audio Profile. Older NR Low, Med and High settings start at NR Low. Classic stays Classic.</p>
+    <p>Receive → RX Mode selects Auto, FM, NFM or AM for the current A/B side until restart. Auto uses AM from 108 MHz up to 137 MHz (exclusive). AM is receive only.</p>
+    <p>After startup, the updater checks the logo and installs it only in an empty external sector on a recognized chip. Keep the cable connected until completion. The logo appears at the next power-up.</p>
     <p class="risk"><strong>Test firmware for the Baofeng UV-32 only.</strong> This replaces the current firmware, including stock or WaveX. There is no supported return to true stock. A channel backup cannot restore factory firmware.</p>
     <p>Save your channels and edits first. Close other cable apps, exit APRS and plug in a programming cable. Use a charged battery.</p>
     <button type="button" data-backup>Save original read backup</button>
@@ -263,7 +264,8 @@ export function mountClassic(anchor,backup,onChange){
      describe();
     }
     if(report.completed){
-     status.textContent='Classic '+manifest.version+' started on the radio. Read it again before editing channels.';
+     status.textContent='Classic '+manifest.version+' started on the radio. Read it again before editing channels.'+
+      (report.artwork==='verified'?' Startup logo verified for next boot.':report.artwork==='present'?' Startup logo already installed.':' Startup logo unconfirmed. Text startup is available.');
     }else{
      status.textContent=(report.error?.message||'Startup unconfirmed.')+
       (changed?' The radio may need recovery. Save the report and check the display.':' No firmware blocks written.');
