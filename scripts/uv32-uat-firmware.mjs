@@ -168,7 +168,8 @@ export function mountClassic(anchor,backup,onChange){
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
-    <p>Auto now selects receive-only AM for 225 to below 400 MHz, including saved channels. It still uses AM for 108 to below 137 MHz. For FM channels in either range, choose FM or NFM under Receive → RX Mode. This overrides Auto on the selected A/B side until restart or until you select Auto again.</p>
+    <p><strong>Upper sideband (USB) reception is experimental.</strong> Choose Receive → RX Mode → USB on the selected A/B side. In VFO mode, tune in 100 Hz steps with the knob or arrows. The radio keeps your scan step and saved channel bandwidth. Choose Auto or restart to return to normal tuning.</p>
+    <p>Auto uses AM from 108 to below 137 MHz and from 225 to below 400 MHz. Both AM and USB are receive only. USB here means upper sideband, separate from the programming cable.</p>
     <p>After startup, the updater checks the logo and installs it only in an empty external sector on a recognized chip. Keep the cable connected until completion. The logo appears at the next power-up.</p>
     <p class="risk"><strong>Test firmware for the Baofeng UV-32 only.</strong> This replaces the current firmware, including stock or WaveX. There is no supported return to true stock. A channel backup cannot restore factory firmware.</p>
     <p>Save your channels and edits first. Close other cable apps, exit APRS and plug in a programming cable. Use a charged battery.</p>
