@@ -172,7 +172,7 @@ export function mountClassic(anchor,backup,onChange){
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
-    <p><strong>1.1.64 · Display update and receiver diagnostics · UAT only.</strong> <a href="assets/Ham-Rx_Classic_1.1.64_Source.zip" download>Source</a> Lato Semibold lettering and factory medium frequency digits. The installer uses 60 KiB of external flash at 0x1D8000–0x1E6FFF for fonts. Only use this test with the mapped UV-32. Keep the USB cable connected through all 30 font blocks.</p>
+    <p><strong>1.1.65 · Passive USB scan monitor and receiver diagnostics · UAT only.</strong> <a href="assets/Ham-Rx_Classic_1.1.65_Source.zip" download>Source and monitor</a> See docs/Scan-monitor.txt in the ZIP. Lato Semibold lettering and factory medium frequency digits. The installer uses 60 KiB of external flash at 0x1D8000–0x1E6FFF for fonts. Only use this test with the mapped UV-32. Keep the USB cable connected through all 30 font blocks.</p>
     <p>Back up your radio before installing. After verification, close the programmer before starting a ten-minute capture on your PC. The capture logs receiver readings without recording audio.</p>
     <p><strong>AM Narrow (AMN) is available for comparison.</strong> Select Radio Settings → Receive → RX Mode → AM Narrow on the side you want to hear. Compare with AM at the same volume. This narrows the receive filter and keeps the same speaker gain. If voices sound less clear, switch back to Auto. Saved channels are unchanged.</p>
     <p><strong>Upper sideband (USB) reception is experimental.</strong> Choose Receive → RX Mode → USB on the selected A/B side. In VFO mode, tune in 100 Hz steps with the knob or arrows. The radio keeps your scan step and saved channel bandwidth. Choose Auto or restart to return to normal tuning.</p>
@@ -276,7 +276,7 @@ export function mountClassic(anchor,backup,onChange){
      describe();
     }
     if(report.completed){
-     status.textContent=(report.fonts==='verified'?'Classic 1.1.64 and lettering verified. Lettering activates automatically.':'Firmware started but lettering is unconfirmed. Save the report. The built-in fallback remains available.')+
+     status.textContent=(report.fonts==='verified'?'Classic 1.1.65 and lettering verified. Lettering activates automatically.':'Firmware started but lettering is unconfirmed. Save the report. The built-in fallback remains available.')+
       (report.artwork==='verified'?' Startup logo verified for next boot.':report.artwork==='present'?' Startup logo already installed.':' Startup logo unconfirmed. Text startup is available.');
     }else{
      status.textContent=(report.error?.message||'Startup unconfirmed.')+
