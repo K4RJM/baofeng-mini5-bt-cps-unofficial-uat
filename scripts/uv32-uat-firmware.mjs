@@ -168,6 +168,7 @@ export function mountClassic(anchor,backup,onChange){
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
+    <p><strong>1.1.55 · FM scan diagnostics.</strong> Adds USB receiver logging during channel scans. A special diagnostic client can record frequency and mode changes. Logging can affect scan timing. Keep PTT released during a capture. FM tuning, squelch and audio settings remain unchanged.</p>
     <p><strong>1.1.54 · Indoor airband trial.</strong> On BK4819 radios, park on VHF airband in Auto (AM), AM or AM Narrow with Dual Watch off and squelch 1. Classic now checks signal strength, noise and glitches when the carrier flag drops. Squelch 2 keeps its previous behavior. The change targets missing and interrupted audio. It does not filter hiss from speech.</p>
     <p><strong>Existing Classic radios only.</strong> USB receiver logging and external chip backup remain available. A connected USB client can read private radio data. Use a trusted PC and keep backups private. Flashing replaces the installed firmware.</p>
     <p><strong>AM Narrow (AMN) is available for comparison.</strong> Select Radio Settings → Receive → RX Mode → AM Narrow on the side you want to hear. Compare with AM at the same volume. This narrows the receive filter and keeps the same speaker gain. If voices sound less clear, switch back to Auto. Saved channels are unchanged.</p>
