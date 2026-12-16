@@ -2,13 +2,13 @@
 // outside the stock codeplug, backup JSON and CHIRP/DAT export paths.
 import {packet,exchange,limitsKey} from './uv32-ranges.mjs';
 export const classicVersion=Symbol.for('hamrx.uv32.version');
-export const keyCapable=version=>version==='1.1.75'||version==='1.1.76'||version==='1.1.77';
+export const keyCapable=version=>version==='1.1.75'||version==='1.1.76'||version==='1.1.77'||version==='1.1.78'||version==='1.1.79'||version==='1.1.80';
 const names=['None','Monitor','Scan','Scan Skip',null,'FM Radio',null,'NOAA',null,'Emergency',
  'TX Power','Squelch Lvl','VFO / Mem','Switch A/B','Reverse','Bluetooth','GPS On/Off','Keypad Lock',
  'Freq Search','Select Zone','VOX On/Off','Battery Voltage','Talkaround','Hide Sub Ch',
  'CTCSS/DCS Scan','Quick Channel','GPS Position','GPS Coordinates','APRS Hide','APRS','Noise Reduction'];
-const buttons=['SK1','SK2','P1','P2'];
-const times=['0.5 s','0.75 s','1 s','1.5 s'];
+export const buttons=['SK1','SK2','P1','P2'];
+export const times=['0.5 s','0.75 s','1 s','1.5 s'];
 export function factory(report,slot){
  const settings=new Map(report?.readout?.functionFields);
  const sk1={FM:5,Scan:2,Search:18,Vox:20}[settings.get('Skey1 Short')]??5;
@@ -17,11 +17,17 @@ export function factory(report,slot){
 export function keyChoices(slot){
  return names.flatMap((name,i)=>name&&(i!==9||slot%2)?[i]:[]).concat(255);
 }
+export function keyName(id){
+ return id===255?'Default':names[id]??'Existing assignment';
+}
+export function assignedId(report,slot){
+ const id=report?.[limitsKey]?.keys?.[10+slot];
+ return id===255?factory(report,slot):id;
+}
 export function assignment(report,slot){
  const id=report?.[limitsKey]?.keys?.[10+slot];
  if(id===undefined)return 'See Menu → 5 Program Keys on the radio.';
- const current=id===255?factory(report,slot):id;
- return (names[current]??'Existing assignment')+(id===255?' (default)':'');
+ return keyName(assignedId(report,slot))+(id===255?' (default)':'');
 }
 export function decodeKeys(line){
  if(!/^#HR2 [0-9A-F]{50}$/.test(line))throw Error('Could not read keys. Stop scanning and use Read Cable again.');
@@ -64,7 +70,7 @@ export function mountKeys(d,parent,report){
  card.append(make('h3','Programmable Keys'));
  parent.append(card);
  if(!live||!state.keys){
-  card.append(make('p',live?'Key settings unavailable. Stop scanning and use Read Cable again.':'For SK1, SK2, P1 and P2, use Read Cable with Classic 1.1.75 through 1.1.77. Stock radios use Skey1 Short under Radio Function.','muted'));
+  card.append(make('p',live?'Key settings unavailable. Stop scanning and use Read Cable again.':'For SK1, SK2, P1 and P2, use Read Cable with Classic 1.1.75 through 1.1.80. Stock radios use Skey1 Short under Radio Function.','muted'));
   return live;
  }
  const group=make('fieldset'),table=make('div','','uv32-key-grid'),extras=make('div','','uv32-key-extras');
@@ -81,7 +87,7 @@ export function mountKeys(d,parent,report){
   for(const side of [0,1]){
    const slot=2*i+side,ids=keyChoices(slot),now=state.keys[10+slot];
    if(!ids.includes(now))ids.unshift(now);
-   table.append(dropdown(key+(side?' Long':' Short'),ids.map(id=>[id,id===255?'Default · '+names[factory(report,slot)]:names[id]??'Existing assignment'])));
+   table.append(dropdown(key+(side?' Long':' Short'),ids.map(id=>[id,id===255?'Default · '+names[factory(report,slot)]:keyName(id)])));
   }
  }
  const hold=make('label','Hold time'),quick=make('label','Quick Channel');
@@ -96,7 +102,7 @@ export function mountKeys(d,parent,report){
  const note=make('span');note.setAttribute('role','status');
  save.type=discard.type='button';
  actions.append(save,discard,note);
- const hint=make('p','USB saves these settings separately. Hold OK for Memory/VFO (0.72 s). Emergency requires a 3-second hold.','muted');
+ const hint=make('p','USB saves these settings separately. Hold OK for Memory/VFO (0.72 s). Emergency requires a 3-second hold. Radio & help → Ham-Rx Classic explains each function.','muted');
  card.append(group,hint,actions);
  const current=()=>[...state.keys.slice(10,18),state.keys[9],state.keys[18]+256*state.keys[19]];
  const refresh=()=>{

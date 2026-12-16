@@ -49,8 +49,121 @@ const svgNode=(d,tag,attributes)=>{
 };
 const el=(d,tag,cls,text)=>{const node=d.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
 import {mountBook} from './uv32-book.mjs';
-import {classicVersion,assignment} from './uv32-keys.mjs';
+import {classicVersion,assignment,assignedId,keyChoices,keyName,keyCapable,buttons as keyButtons,times} from './uv32-keys.mjs';
 import {limitsKey} from './uv32-ranges.mjs';
+
+// Group the same numeric functions that Optional settings offers. IDs match Classic.
+export const keyGroups=[
+ ['Scanning & reception',[
+  [1,'Temporarily opens squelch while you press the key. Release to return to normal reception.'],
+  [2,'Starts or stops a memory or VFO scan. Set squelch above Off first.'],
+  [3,'Skips the current memory for this scan. Restart scanning to clear the temporary list of up to eight channels.'],
+  [11,'Moves to the next squelch level. DX sits between Off and level 1.'],
+  [18,'Searches for the frequency of a nearby transmitter. Use Scan to check a list of saved channels.'],
+  [24,'Opens the tone search choices. Select CTCSS or DCS and confirm with OK while a signal is present.'],
+  [30,'Switches receive noise reduction on or off from Home. It does not change transmit audio.']
+ ]],
+ ['Channels & repeaters',[
+  [12,'Switches the selected side between a saved channel and direct frequency entry. Holding OK on Home also does this.'],
+  [13,'Selects A or B as the main side. Subsequent tuning changes apply to that side.'],
+  [19,'Opens the zone list. Select a zone and press OK to go to its first saved channel.'],
+  [25,'Jumps to one saved channel and ends scanning. Select its number under Quick Channel before saving the shortcut.'],
+  [10,'Cycles through the available transmit power levels for the selected channel.'],
+  [14,'Swaps the receive and transmit frequencies so you can listen on the repeater input. Press again to restore them.'],
+  [22,'Uses the repeater output frequency for both directions so nearby stations can talk directly. Press again to restore the offset.']
+ ]],
+ ['Controls & sound',[
+  [0,'Leaves this press unassigned. The other press on the same key keeps its own function.'],
+  [17,'Toggles the keypad lock. You can also hold the star key on Home to unlock it.'],
+  [23,'Hides or shows the second channel. Dual Watch pauses while it is hidden and keeps its previous setting.'],
+  [5,'Opens the broadcast FM receiver. This is separate from FM voice channels.'],
+  [7,'Opens the NOAA weather radio channels. Use the arrows to choose a local broadcast.'],
+  [20,'Turns voice-activated transmission on or off. When enabled, sound can key the transmitter without pressing PTT.'],
+  [9,'Long press only. Hold for three seconds to start the configured alarm. It may transmit. The normal hold time does not apply.']
+ ]],
+ ['GPS & connections',[
+  [15,'Turns Bluetooth on or off. Switching it off disconnects a Bluetooth session.'],
+  [16,'Turns the GPS receiver on or off. After switching it on, allow time for a position fix.'],
+  [26,'Opens the text view of your position. GPS needs a fix to show your current location.'],
+  [27,'Opens latitude and longitude. A GPS time or date alone does not confirm a position fix.'],
+  [29,'Opens APRS from Home. Press again in APRS to leave it and return to Home.'],
+  [28,'Exits APRS and returns to Home. APRS reception stops when you leave the APRS screen.'],
+  [21,'Displays the current battery voltage. Press Back to return.']
+ ]]
+];
+const descriptions=new Map(keyGroups.flatMap(([,items])=>items));
+descriptions.set(255,'Restores the default for this key and press. SK1 Short follows the stock Skey1 Short setting. None disables the press instead.');
+function keyReference(d){
+ const card=el(d,'section','card uv32-key-library');
+ const head=el(d,'div','uv32-library-head'),count=el(d,'span','muted');
+ count.setAttribute('role','status');
+ head.append(el(d,'h3','','Key functions'),count);
+ const filters=el(d,'div','uv32-library-filters'),search=el(d,'input'),type=el(d,'select');
+ search.type='search';search.placeholder='Find a function';search.setAttribute('aria-label','Search key functions');
+ type.setAttribute('aria-label','Press type');
+ for(const [value,title] of [['all','Both types'],['short','Short press'],['long','Long press']]){
+  const option=el(d,'option','',title);option.value=value;type.append(option);
+ }
+ type.value='all';filters.append(search,type);
+ const list=el(d,'div','uv32-library-list');
+ list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label','Programmable key functions');
+ const groups=[...keyGroups,['Reset',[[255,descriptions.get(255)]]]];
+ const short=new Set(keyChoices(0)),long=new Set(keyChoices(1));
+ function refresh(){
+  let found=0;
+  const words=(search.value||'').trim().toLowerCase().split(/\s+/);
+  list.replaceChildren();
+  for(const [title,items] of groups){
+   const rows=el(d,'dl');
+   let used=0;
+   for(const [id,description] of items){
+    if(type.value==='short'?!short.has(id):type.value==='long'?!long.has(id):!short.has(id)&&!long.has(id))continue;
+    const label=keyName(id);
+    const haystack=[title,label,description].join(' ').toLowerCase();
+    if(!words.every(word=>haystack.includes(word)))continue;
+    rows.append(el(d,'dt','',label),el(d,'dd','',description));
+    found++;used++;
+   }
+   if(used)list.append(el(d,'h4','',title),rows);
+  }
+  count.textContent=found+(found===1?' choice':' choices');
+  if(!found)list.append(el(d,'p','muted','No match. Clear the search or change the press type.'));
+  list.scrollTop=0;
+ }
+ search.oninput=type.onchange=refresh;
+ card.append(head,filters,list);refresh();
+ return card;
+}
+
+function keySummary(d,report,show){
+ const state=report?.[limitsKey],saved=state?.keys?.length===23;
+ const section=el(d,'section','uv32-key-summary');
+ section.append(el(d,'h3','',saved?'Saved assignments':'Program Keys'));
+ const grid=el(d,'div','uv32-assignment-grid');
+ grid.append(el(d,'span','','Key'),el(d,'span','','Short press'),el(d,'span','','Long press'));
+ const controls=keyButtons.map((label,i)=>{
+  const key=label.toLowerCase(),button=el(d,'button','',label);
+  button.type='button';button.setAttribute('aria-controls','uv32RadioTutorialPanel');
+  button.onclick=()=>show(key);
+  grid.append(button);
+  for(const slot of [2*i,2*i+1]){
+   const name=saved?assignment(report,slot):'Menu 5 → '+(slot+1);
+   grid.append(el(d,'span','',name));
+  }
+  return button;
+ });
+ section.append(grid);
+ if(saved){
+  const quick=state.keys[18]+256*state.keys[19];
+  const channel=state.savedChannels?.find(c=>c.number===quick);
+  section.append(el(d,'p','muted','Hold time '+times[state.keys[9]]+'  ·  Quick Channel '+(quick?(String(quick).padStart(3,'0')+(channel?.name?' · '+channel.name:'')):'Off')));
+  if(state.keyDraft)section.append(el(d,'p','muted','Unsaved edits are in Optional settings. This table shows the saved settings.'));
+ }else{
+  section.append(el(d,'p','muted',state?.version&&keyCapable(state.version)?'Assignments unavailable. Stop scanning and use Read Cable again.':'Use Read Cable with Classic 1.1.75–1.1.80 to see saved assignments. These are menu shortcuts.'));
+ }
+ section.append(el(d,'p','','To change a key, use Menu → 5 Program Keys or Optional settings → Programmable Keys → Save keys to radio.'));
+ return {section,select:key=>controls.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent.toLowerCase()===key)))};
+}
 
 function classicGuide(report){
  const guide={...instructions,
@@ -61,8 +174,8 @@ function classicGuide(report){
   star:{name:'Star / Lock',short:'Toggle reverse on Home.',hold:'Lock or unlock the keypad.'},
   hash:{name:'# / Scan',hold:'Start or stop scanning. Select a nonzero squelch level first.'},
   zero:{name:'0 / Weather',short:'Enter 0.',hold:'Open weather radio.'}};
- for(const [i,key] of ['sk1','sk2','p1','p2'].entries()){
-  guide[key]={name:key.toUpperCase(),short:assignment(report,i*2),hold:assignment(report,i*2+1)};
+ for(const [i,name] of keyButtons.entries()){
+  guide[name.toLowerCase()]={name,slot:2*i,short:assignment(report,i*2),hold:assignment(report,i*2+1)};
  }
  return guide;
 }
@@ -73,7 +186,7 @@ export function renderUv32Help(d,target,report){
  const buttons=['Stock UV-32','Ham-Rx Classic'].map((title,i)=>{
   const b=el(d,'button','',title);b.type='button';b.onclick=()=>choose(!!i);return b;
  });
- bar.append(...buttons,el(d,'span','muted',detected?'Read Classic '+detected:'Choose the guide for your firmware.'));
+ bar.append(...buttons,el(d,'span','muted',detected?'Read Classic '+detected:'Choose Ham-Rx Classic for SK1, SK2, P1 and P2 functions.'));
  wrap.append(bar,body);target.append(wrap);
  function choose(classic){
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(!!i===classic)));
@@ -106,8 +219,19 @@ function renderGuide(d,target,classic,report){
  photo.append(sideKeys);drawing.append(photo);
  const panel=el(d,'section','radio-tutorial-panel');panel.id='uv32RadioTutorialPanel';panel.setAttribute('role','status');panel.setAttribute('aria-live','polite');
  const buttons=[];
+ let summary;
  const show=key=>{const info=guide[key];panel.replaceChildren(el(d,'h3','tutorial-key-title',`Key: ${info.name}`));panel.scrollTop=0;
-  for(const [field,heading] of [['turn','Turn'],['short','Short press'],['hold','Press and hold'],['combo','PTT + SK1']])if(info[field]){
+  summary?.select(key);
+  if(info.slot!==undefined){
+   for(const side of [0,1]){
+    const slot=info.slot+side,id=assignedId(report,slot),label=side?'Long press':'Short press';
+    const title=id===undefined?label:label+' · '+assignment(report,slot);
+    const message=descriptions.get(id)??(id===undefined?'Menu → 5 → '+(slot+1)+' opens '+info.name+(side?' Long.':' Short.'):'Check the assignment on the radio under Menu → 5.');
+    panel.append(el(d,'h4','tutorial-action-title',title),el(d,'p','',message));
+   }
+   if(key==='p1'||key==='p2')panel.append(el(d,'p','muted','On Home, Menu → 4 → 8 shows short-press labels. In editors, P1 and P2 can move the cursor.'));
+   else panel.append(el(d,'p','muted','Menu → 5 → 9 changes the hold time. Emergency always requires three seconds.'));
+  }else for(const [field,heading] of [['turn','Turn'],['short','Short press'],['hold','Press and hold'],['combo','PTT + SK1']])if(info[field]){
    panel.append(el(d,'h4','tutorial-action-title',heading),el(d,'p','',info[field]));
    if(field==='short'&&info.shortOptions){const list=el(d,'ul','tutorial-options');for(const [label,description] of info.shortOptions){const item=el(d,'li'),name=el(d,'strong','',label+' — ');item.append(name,d.createTextNode?d.createTextNode(description):el(d,'span','',description));list.append(item);}panel.append(list);}
   }
@@ -132,14 +256,25 @@ function renderGuide(d,target,classic,report){
   sideKeys.style.display=close?'none':'';
   for(const key of ['power','encoder'])photo.querySelector('[data-radio-key="'+key+'"]').style.display=close?'none':'';
  };
- panel.append(el(d,'span','tag','Interactive guide'),el(d,'h3','','Choose a radio button'),el(d,'p','','Choose a control on the graphic to see its short press, hold, and combined actions.'));
- layout.append(drawing,panel);card.append(layout);
+ if(classic){
+  workspace.className+=' uv32-classic-help';
+  summary=keySummary(d,report,show);
+  const detail=el(d,'div','uv32-key-detail');detail.append(summary.section,panel);
+  layout.append(drawing,detail);show('sk1');
+ }else{
+  panel.append(el(d,'span','tag','Interactive guide'),el(d,'h3','','Choose a radio button'),el(d,'p','','Choose a control on the graphic to see its short press, hold, and combined actions.'));
+  layout.append(drawing,panel);
+ }
+ card.append(layout);
  const source=el(d,'p','muted radio-tutorial-source',classic?'Example display. SK1, SK2, P1 and P2 show saved assignments after Read Cable.':'Illustrative stock screen. Button functions follow the Baofeng UV-32 user manual.');card.append(source);host.append(card);workspace.append(host);
  const reference=el(d,'div','help-reference'),manualCard=el(d,'section','card');
  if(classic){
+  reference.append(keyReference(d));
   manualCard.append(el(d,'h3','','Classic shortcuts'),
-   el(d,'p','','Menu → 5 Program Keys or use Read Cable → Optional settings → Programmable Keys.'),
-   el(d,'p','','Classic 1.1.77 · Hold OK for Memory/VFO. Menu → 4 → 9 selects Local 24h, Local 12h (A/P) or UTC (Z).'),
+   el(d,'p','','Menu → 4 → 2 → Baofeng selects the factory picture in external memory. Only Custom 1 and Custom 2 need an upload.'),
+   el(d,'p','','Classic 1.1.80 · Open Menu → 4 Screen & Sound → Theme. Choose with the knob or arrows and press OK. Hide the subchannel for Last heard and RX audio during a scan.'),
+   el(d,'p','','Classic 1.1.78–79 · Read Cable → Optional settings → Power Display. Select Ham-Rx, Baofeng, Custom 1, Custom 2 or Voltage, then Save display to radio. To switch on the radio, use Menu → 4 → 2 and press OK.'),
+   el(d,'p','','Hold OK for Memory/VFO. Menu → 4 → 9 selects Local 24h, Local 12h (A/P) or UTC (Z).'),
    el(d,'p','','GPS · Amber means no position fix. The count is satellites used for a fix. Press 3 to see their IDs.'));
  }else{
   manualCard.append(el(d,'h3','','Stock side keys'),el(d,'p','','Stock firmware lets you change Skey1 Short under Optional settings. SK1 hold and both SK2 actions are fixed.'));
@@ -151,5 +286,11 @@ function renderGuide(d,target,classic,report){
   'Choose Write Cable and select the programming cable.',
   'Keep the cable connected until all blocks are acknowledged.'
  ])steps.append(el(d,'li','',instruction));testCard.append(steps);
- reference.append(manualCard,testCard);workspace.append(reference);target.append(workspace);
+ if(classic){
+  const more=el(d,'div','uv32-help-notes');more.append(manualCard,testCard);
+  workspace.append(reference,more);
+ }else{
+  reference.append(manualCard,testCard);workspace.append(reference);
+ }
+ target.append(workspace);
 }

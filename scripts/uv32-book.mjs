@@ -1,6 +1,6 @@
 // UV-32 Radio & help. The manual and PDF renderer ship with the programmer.
-const manual='docs/manuals/UV32-Classic-1.1.75.pdf';
-const chapters=['Cover','Contents','Radio controls','Home','Receive','Channels','Channel names','Program Channel','Tones & options','Memory scan','VFO scan','Screen & Sound','Power Display','Upload pictures','Picture recovery','Program Keys','P1/P2 labels','Bluetooth & GPS','Radio Info','APRS','Station settings','USB KISS','Backups','Quick reference'];
+const manual='docs/manuals/UV32-Classic-1.1.78.pdf';
+const chapters=['Cover','Contents','Radio controls','Home','Receive','Channels','Channel names','Program Channel','Tones & options','Memory scan','VFO scan','Screen & Sound','Power Display','Upload pictures','Picture recovery','Program Keys','P1/P2 labels','Bluetooth & GPS','Radio Info','APRS','Station settings','USB KISS','Backups','Quick reference','Scanning & reception','Channels & repeaters','Controls & sound','GPS & connections'];
 export function spread(number,total,wide){
  const page=Math.min(total,Math.max(1,number));
  if(!wide||page===1)return [page];
@@ -11,7 +11,7 @@ function el(d,tag,text=''){const n=d.createElement(tag);n.textContent=text;retur
 export function mountBook(d,workspace){
  const shelf=el(d,'section'),intro=el(d,'div'),open=el(d,'button','Open flipbook'),pdf=el(d,'a','Printable PDF ↗');
  shelf.className='card uv32-classic-manual';shelf.style.cssText='grid-column:1/-1;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 18px;border-left:4px solid #1386ed';
- intro.style.flex='1 1 17rem';intro.append(el(d,'h3','Ham-Rx Classic · UV-32'),el(d,'p','Illustrated owner’s manual · 1.1.75 · 24 pages'));
+ intro.style.flex='1 1 17rem';intro.append(el(d,'h3','Ham-Rx Classic · UV-32'),el(d,'p','Illustrated owner’s manual · 1.1.78 · 28 pages'));
  open.className='primary';open.type='button';open.onclick=()=>openBook(d);
  pdf.href=manual;pdf.target='_blank';pdf.rel='noopener';
  shelf.append(intro,open,pdf);workspace.append(shelf);
@@ -38,7 +38,7 @@ async function openBook(d){
  const prev=btn('← Previous',()=>go(shown[0]-1)),next=btn('Next →',()=>go(shown.at(-1)+1));
  const zoom=btn('One page',()=>{single=!single;go(current);});
  header.className=footer.className='uv-bar';stage.className='uv-stage';stage.tabIndex=-1;
- header.append(el(d,'strong','UV-32  /  Classic 1.1.75'),select,zoom,link,btn('Close',()=>dialog.close()));
+ header.append(el(d,'strong','UV-32  /  Classic 1.1.78'),select,zoom,link,btn('Close',()=>dialog.close()));
  footer.append(prev,counter,next);stage.textContent='Opening manual…';
  dialog.append(style,header,stage,footer);d.body.append(dialog);dialog.showModal();
  let task,pdf,current=1,shown=[1],rev=0,single=false,touch,resizeTimer;

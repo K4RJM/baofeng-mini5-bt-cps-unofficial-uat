@@ -7,6 +7,8 @@ import {manifest} from '../scripts/uv32-uat-loader.mjs';
 
 test('Classic compares numeric versions and never treats an unknown version as an update',()=>{
  assert.equal(classicStatus(manifest.version),'current');
+ assert.equal(classicStatus('1.1.78'),'available');
+ assert.equal(classicStatus('1.1.79'),'available');
  assert.equal(classicStatus('1.1.9','1.1.10'),'available');
  assert.equal(classicStatus('1.2.0','1.1.99'),'newer');
  assert.equal(classicStatus('2.0.0','1.9.9'),'newer');
@@ -26,6 +28,7 @@ function cable(parts,keys){
    const cmd=decoder.decode(bytes);
    queries.push(cmd);
    if(cmd==='?CLASSIC\n')for(const part of parts)enqueue(encoder.encode(part));
+   else if(cmd==='?HR4\n')enqueue(encoder.encode('#HR4 '+packet(Uint8Array.of(2))+'\n'));
    else if(cmd==='?HR3\n')enqueue(encoder.encode('#HR3 '+packet(new Uint8Array(16))+'\n'));
    else if(cmd==='?HR2\n')enqueue(encoder.encode('#HR2 '+packet(keys)+'\n'));
    else if(cmd==='PROGRAMCOLORPROU'||cmd.startsWith('SEND!'))enqueue(Uint8Array.of(6));
@@ -108,13 +111,15 @@ test('A fresh USB version read replaces the last result, and reset invalidates a
 
 test('only completed supported USB reads expose Classic keys and scan ranges to the workspace',async()=>{
  const reader=createClassicReader(()=>{});
- for(const version of ['1.1.74','1.1.75','1.1.76','1.1.77']){
+ for(const version of ['1.1.74','1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80']){
   const keys=new Uint8Array(23);keys[10]=5;
   const {port,queries}=cable(['#CLASSIC READY '+version+'\n'],keys);
   const r=await reader.readImage(port);
   assert.equal(r[classicVersion],version);
   assert.equal(r[limitsKey].version,version);
   assert.equal(r[limitsKey].data.length,16);
+  assert.equal(r[limitsKey].powerDisplay,['1.1.78','1.1.79','1.1.80'].includes(version)?2:null);
+  assert.equal(queries.filter(x=>x==='?HR4\n').length,['1.1.78','1.1.79','1.1.80'].includes(version)?1:0);
   assert.equal(r[limitsKey].port,port);
   assert.deepEqual(r[limitsKey].keys,version==='1.1.74'?null:keys);
   assert.equal(queries.filter(x=>x==='?HR2\n').length,version==='1.1.74'?0:1);
