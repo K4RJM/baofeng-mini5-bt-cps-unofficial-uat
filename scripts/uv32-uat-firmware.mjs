@@ -172,12 +172,12 @@ export function mountClassic(anchor,backup,onChange){
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
-    <p><strong>${manifest.version} · ${manifest.version==='1.1.70'?'Signal meter and receive controls':'Previous receiver'} · UAT only.</strong> <a href="assets/Ham-Rx_Classic_${manifest.version}_Source.zip" download>Source and monitor</a> See docs/Scan-monitor.txt in the ZIP. Lato Semibold lettering and factory medium frequency digits. The installer uses 60 KiB of external flash at 0x1D8000–0x1E6FFF for fonts. Only use this test with the mapped UV-32. Keep the USB cable connected through all 30 font blocks.</p>
-    <p>${manifest.version==='1.1.70'
-      ? '<strong>BK4819 test.</strong> The parked meter includes background noise. Under Radio Settings → Receive, choose Noise Reduction (NR Off by default) or Squelch → DX. Leave NR off and use levels 1–5 for the Mini comparison. Speaker gain stays fixed. The BK4829 keeps its existing receiver.'
-      : '<strong>Rollback selected.</strong> <a href="?radio=uv32">Switch to 1.1.70</a>'}</p>
-    <p>Previous versions &nbsp; <a href="?radio=uv32&amp;classic=1.1.69">1.1.69</a> · <a href="?radio=uv32&amp;classic=1.1.68">1.1.68</a>. Save any edits before switching. Reopen Firmware Update after the page reloads.</p>
-    <p>Back up your radio before installing. After verification, close the programmer before starting a ten-minute capture on your PC. The capture logs receiver readings without recording audio.</p>
+    <p><strong>${manifest.version} · ${manifest.version==='1.1.71'?'Portrait home screen and receive controls':'Previous receiver'} · UAT only.</strong> <a href="assets/Ham-Rx_Classic_${manifest.version}_Source.zip" download>Firmware source</a> See docs/Mini-receiver.md in the ZIP. Lato Semibold lettering and factory medium frequency digits. The installer uses 60 KiB of external flash at 0x1D8000–0x1E6FFF for fonts. Only use this test with the mapped UV-32. Keep the USB cable connected through all 30 font blocks.</p>
+    <p>${manifest.version==='1.1.71'
+      ? '<strong>UV-32.</strong> The active frequency stays on top. Hide the subchannel to see 30 seconds of signal history. Choose Radio Settings → Receive → Noise Reduction for AM and FM on the BK4819. The receiver setup and calibration stay unchanged.'
+      : '<strong>Rollback selected.</strong> <a href="?radio=uv32">Switch to 1.1.71</a>'}</p>
+    <p>Previous versions &nbsp; <a href="?radio=uv32&amp;classic=1.1.70">1.1.70</a> · <a href="?radio=uv32&amp;classic=1.1.69">1.1.69</a>. Save any edits before switching. Reopen Firmware Update after the page reloads.</p>
+    <p>Back up your radio before installing. The 1.1.71 firmware removes the receiver diagnostics and retains APRS and USB KISS.</p>
     <p><strong>AM Narrow (AMN) is available for comparison.</strong> Select Radio Settings → Receive → RX Mode → AM Narrow on the side you want to hear. Compare with AM at the same volume. This narrows the receive filter and keeps the same speaker gain. If voices sound less clear, switch back to Auto. Saved channels are unchanged.</p>
     <p><strong>Upper sideband (USB) reception is experimental.</strong> Choose Receive → RX Mode → USB on the selected A/B side. In VFO mode, tune in 100 Hz steps with the knob or arrows. The radio keeps your scan step and saved channel bandwidth. Choose Auto or restart to return to normal tuning.</p>
     <p>Auto uses AM from 108 to below 137 MHz and from 225 to below 400 MHz. Both AM and USB are receive only. USB here means upper sideband, separate from the programming cable.</p>
