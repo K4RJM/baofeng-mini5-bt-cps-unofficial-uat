@@ -1,3 +1,4 @@
+import {keyCapable,decodeKeys,classicVersion} from './uv32-keys.mjs';
 import {limitsKey,rangeCapable,decode as decodeRanges,exchange as rangeExchange} from './uv32-ranges.mjs';
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {BAUD,manifest,validateFirmware,flashFirmware} from './uv32-uat-loader.mjs';
@@ -75,13 +76,20 @@ export function createClassicReader(showVersion){
  async function readImage(port,options={}){
   reset();
   const id=generation;
-  let version=null,ranges=null;
+  let version=null,ranges=null,keys=null;
   const report=await readUv32SerialImage(port,{...options,beforeIdentify:async p=>{
    version=await readClassicVersion(p);
-   if(rangeCapable(version))ranges=await rangeExchange(p,async ask=>decodeRanges(await ask('?HR3')));
+   if(rangeCapable(version))await rangeExchange(p,async ask=>{
+    ranges=decodeRanges(await ask('?HR3'));
+    if(keyCapable(version)){
+     const reply=await ask('?HR2');
+     try{keys=decodeKeys(reply);}catch{keys=null;}
+    }
+   });
   }});
   if(id===generation&&!options.signal?.aborted&&report.completed&&report.completedBlocks===report.totalBlocks){
-   if(ranges)report[limitsKey]={version,port,data:ranges};
+   report[classicVersion]=version;
+   if(ranges)report[limitsKey]={version,port,data:ranges,keys,savedChannels:report.preview.channels};
    showVersion(version);
   }
   return report;
@@ -172,12 +180,12 @@ export function mountClassic(anchor,backup,onChange){
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
-    <p><strong>${manifest.version} · ${manifest.version==='1.1.75'?'Startup pictures and illustrated manual':'Previous firmware'} · UAT only.</strong> <a href="assets/Ham-Rx_Classic_${manifest.version}_Source.zip" download>Firmware source</a> See docs/Mini-receiver.md in the ZIP. Lato Semibold lettering and factory medium frequency digits. The installer uses 60 KiB of external flash at 0x1D8000–0x1E6FFF for fonts. Only use this test with the mapped UV-32. Keep the USB cable connected through all 30 font blocks.</p>
-    <p>${manifest.version==='1.1.75'
-      ? '<strong>UV-32.</strong> Menu 4 → 2 selects Ham-Rx, Voltage, Baofeng or either custom picture. Use Read Cable and Optional settings to load a picture. Classic names can use up to 16 characters within the display width. Stock stays at 12. Open the Classic manual in Radio &amp; help. The receiver setup and calibration stay unchanged.'
-      : '<strong>Rollback selected.</strong> <a href="?radio=uv32">Switch to 1.1.75</a>'}</p>
-    <p>Previous versions &nbsp; <a href="?radio=uv32&amp;classic=1.1.74">1.1.74</a> · <a href="?radio=uv32&amp;classic=1.1.73">1.1.73</a>. Save any edits before switching. Reopen Firmware Update after the page reloads.</p>
-    <p>Back up your radio before installing. APRS and USB KISS remain available. Receiver diagnostics stay off in 1.1.75.</p>
+    <p><strong>Classic ${manifest.version} · UAT only</strong> · <a href="assets/Ham-Rx_Classic_${manifest.version}_Source.zip" download>Firmware source</a></p>
+    <p>${manifest.version==='1.1.76'
+      ? 'Hold OK for Memory/VFO. If a memory is missing, return to the first channel in the same zone. After Read Cable, set SK1, SK2, P1 and P2 under Optional settings. Choose Local 24h, Local 12h (A/P) or UTC (Z) under Menu → 4 → 9. Radio &amp; help shows the manual for the radio you read.'
+      : '<strong>Rollback selected.</strong> <a href="?radio=uv32">Switch to 1.1.76</a>'}</p>
+    <p>Previous versions &nbsp; <a href="?radio=uv32&amp;classic=1.1.75">1.1.75</a> · <a href="?radio=uv32&amp;classic=1.1.74">1.1.74</a> · <a href="?radio=uv32&amp;classic=1.1.73">1.1.73</a>. Save edits before switching, then reopen Firmware Update.</p>
+    <p>Back up your radio before installing. Only use this test with the mapped UV-32. Keep the cable connected through all ${['1.1.75','1.1.76'].includes(manifest.version)?33:30} display blocks. APRS and USB KISS remain available. Receiver diagnostics stay off.</p>
     <p><strong>AM Narrow (AMN) is available for comparison.</strong> Select Radio Settings → Receive → RX Mode → AM Narrow on the side you want to hear. Compare with AM at the same volume. This narrows the receive filter and keeps the same speaker gain. If voices sound less clear, switch back to Auto. Saved channels are unchanged.</p>
     <p><strong>Upper sideband (USB) reception is experimental.</strong> Choose Receive → RX Mode → USB on the selected A/B side. In VFO mode, tune in 100 Hz steps with the knob or arrows. The radio keeps your scan step and saved channel bandwidth. Choose Auto or restart to return to normal tuning.</p>
     <p>Auto uses AM from 108 to below 137 MHz and from 225 to below 400 MHz. Both AM and USB are receive only. USB here means upper sideband, separate from the programming cable.</p>

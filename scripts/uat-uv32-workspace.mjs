@@ -1,8 +1,9 @@
+import {mountKeys} from './uv32-keys.mjs';
 import {mountPictures} from './uv32-pictures.mjs';
 import {nameChoice,nameHint} from './uv32-names.mjs';
 import {mountRanges,steps} from './uv32-ranges.mjs';
 // UAT UV-32 views use Ham-Rx's existing navigation, card, and channel table.
-import {renderUv32Help} from './uat-uv32-help.mjs?v=20.121';
+import {renderUv32Help} from './uat-uv32-help.mjs?v=20.122';
 import {UV32_SETTING_OPTIONS} from './uat-uv32-edit.mjs?v=20.55c';
 import {emptyUv32Readout} from './uat-uv32-image.mjs';
 import {UV32_TONES,addUv32ToneOptions} from './uat-uv32-tones.mjs?v=20.61';
@@ -86,12 +87,13 @@ export function createUv32Workspace({document:d,select,getCapture,onEdit,onUndo,
   ['CH.A Display Type','Work Mode A','CH.B Display Type','Work Mode B','Rpt Tail Clear','Rpt Tail Delay','Enable Menu Rst','Vox Switch','Vox Lv','Vox Dly Time','GPS Switch','GPS Mode']
  ];
  const cpsAliases={'Power On Dis Type':'Power On Dls Type','Vox Switch':'VOX Switch','Vox Lv':'VOX level','Vox Dly Time':'VOX Dly Time'};
- const radioFunction=fields=>{
+ const radioFunction=(fields,classic)=>{
   const values=new Map(fields),work=String(values.get('Work Modes')??'');
   const modes=work.match(/^A (\d+), B (\d+)$/);
   if(modes){values.set('Work Mode A',['Frequency Mode','Ch Mode'][modes[1]]??`Code ${modes[1]}`);values.set('Work Mode B',['Frequency Mode','Ch Mode'][modes[2]]??`Code ${modes[2]}`);}
   const grid=el('div','uv32-cps-grid');
   for(const names of cpsColumns){const column=el('dl','uv32-cps-column');for(const name of names){
+   if(classic&&name==='Skey1 Short')continue;
    const row=el('div','uv32-cps-field'),source=cpsAliases[name]??name,raw=values.get(source);
    const label=el('dt','',name),cell=el('dd'),output=el('output','uv32-cps-value',raw??'');
    const spec=UV32_SETTING_OPTIONS[name];
@@ -119,7 +121,9 @@ export function createUv32Workspace({document:d,select,getCapture,onEdit,onUndo,
   const content=$('content');content.replaceChildren();
   if(section==='Channels')renderChannels(content,capture);
   else if(section==='Optional settings'){
-   const card=box('Radio Function');card.append(radioFunction(readout.functionFields));mountPictures(d,content,capture);content.append(card);
+   const classic=mountKeys(d,content,capture);
+   const card=box('Radio Function');card.append(radioFunction(readout.functionFields,classic));
+   content.append(card);mountPictures(d,content,capture);
   }else if(section==='VFO A / B'){
    const wrap=el('div','uv32-vfo-grid');for(const [name,fields] of [['VFO A',readout.vfoA],['VFO B',readout.vfoB]]){const card=box(name),side=name.slice(-1);for(const [key,value] of fields){if(key==='Step code' && steps[value]){card.append(field('Step',steps[value],v=>onEdit('vfo',{side,field:key,value:steps.indexOf(v)}),steps));continue;}if(key==='Offset bytes'){const bytes=String(value).split(' ').map(x=>parseInt(x,16));const offset=bytes.every(x=>x>=0&&x<=9)?(Number(bytes.join(''))/1000).toFixed(3):value;card.append(field('Offset MHz',offset,v=>onEdit('vfo',{side,field:'Offset MHz',value:v})));continue;}if(['Frequency MHz','RX tone code','TX tone code','Busy Lock','Power code','Bandwidth','FHSS','Signalling code','Offset direction code','Step code','SQ Mode code'].includes(key)){const shown=key==='Power code'?['High','Low','Medium'][value]??value:value;const options=key==='Busy Lock'||key==='FHSS'?['Off','On']:key==='Bandwidth'?['Wide','Narrow']:key==='Power code'?['High','Low','Medium']:null;card.append(field(key,shown,v=>onEdit('vfo',{side,field:key,value:v}),options));}else card.append(pairs([[key,value]]));}wrap.append(card);}mountRanges(d,wrap,capture);content.append(wrap);
    const limits=box('Shared scan limits · whole MHz');
@@ -163,7 +167,7 @@ export function createUv32Workspace({document:d,select,getCapture,onEdit,onUndo,
    left.append(field('DTMF Code Time',readout.dtmf.codeTime,value=>onEdit('dtmf',{field:'codeTime',value}),times),field('DTMF Idle Time',readout.dtmf.idleTime,value=>onEdit('dtmf',{field:'idleTime',value}),times));
    right.append(field('Hang-Up Time',readout.dtmf.hangUp,value=>onEdit('dtmf',{field:'hangUp',value}),Array.from({length:8},(_,i)=>`${i+3} s`)));
    settings.append(left,right);card.append(settings);content.append(card);
-  }else{renderUv32Help(d,content);}
+  }else{renderUv32Help(d,content,capture);}
   if(!capture?.readout&&['DTMF','VFO A / B','Optional settings'].includes(section)){
    for(const field of content.querySelectorAll('input,select'))field.disabled=true;
   }

@@ -59,9 +59,9 @@ export function frame(slot,seq,data){
  else{chunk.set([72,82,80,49],3);new DataView(chunk.buffer).setUint32(7,crc32(data),true);}
  return '?PI'+packet(chunk);
 }
-export async function upload(ask,slot,data,progress=()=>{}){
+export async function upload(ask,slot,data,progress=()=>{},version="1.1.75"){
  const header=frame(slot,0,data);
- if(await ask('?CLASSIC')!=='#CLASSIC READY 1.1.75')throw Error('Use Read Cable with Classic 1.1.75.');
+ if(!['1.1.75','1.1.76'].includes(version)||await ask('?CLASSIC')!=='#CLASSIC READY '+version)throw Error('Use Read Cable with Classic 1.1.75 or 1.1.76.');
  for(let i=0;i<=bytes/32;i++){
   const reply=await ask(i?frame(slot,i,data):header);
   if(reply!==(i===bytes/32?'#PIY':'#PIK'))throw Error('Picture unconfirmed. Restart the radio, stay on Home and use Read Cable. If refused again, the slot may contain other data.');
@@ -74,7 +74,7 @@ export function mountPictures(d,content,report){
  card.append(el('h3','Startup pictures · Classic'));
  const state=report?.[limitsKey];
  if(!supportsNames(report)){
-  card.append(el('p','To load two custom pictures, use Read Cable with Classic 1.1.75. Choose your startup screen on the radio under Menu → 4 Screen & Sound → 2 Power Display.'));
+  card.append(el('p','To load two custom pictures, use Read Cable with Classic 1.1.75 or 1.1.76. Choose your startup screen on the radio under Menu → 4 Screen & Sound → 2 Power Display.'));
   content.append(card);return;
  }
  card.append(el('p','Choose Ham-Rx, Voltage, Baofeng, Custom 1 or Custom 2 on the radio under Menu → 4 → 2. A picture selected there overrides the stock logo setting below.'));
@@ -121,7 +121,7 @@ export function mountPictures(d,content,report){
    await state.port.open({baudRate:115200});
    try{await exchange(state.port,ask=>upload(ask,slot,data,(i,total)=>{
     bar.max=total;bar.value=i;label.textContent='Writing Custom '+slot+' · '+Math.floor(i*100/total)+'% · Keep USB connected';
-   }));}finally{await state.port.close();}
+   },state.version));}finally{await state.port.close();}
    status.textContent='Custom '+slot+' verified. Choose it on the radio under Menu → 4 → 2, then press OK.';
   }catch(e){status.textContent='Upload incomplete. '+e.message;}
   finally{

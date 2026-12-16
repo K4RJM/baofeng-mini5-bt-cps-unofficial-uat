@@ -49,20 +49,64 @@ const svgNode=(d,tag,attributes)=>{
 };
 const el=(d,tag,cls,text)=>{const node=d.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
 import {mountBook} from './uv32-book.mjs';
-export function renderUv32Help(d,target){
+import {classicVersion,assignment} from './uv32-keys.mjs';
+import {limitsKey} from './uv32-ranges.mjs';
+
+function classicGuide(report){
+ const guide={...instructions,
+  menu:{name:'Menu / OK',short:'Open the menu or confirm. Press a numbered shortcut to open a setting.',hold:'From Home, hold OK for Memory/VFO. Classic 1.1.76 recovers a missing channel in the same zone. For an empty zone choose Menu → 1 → 1.'},
+  home:{name:'Back / A/B',short:'Switch A and B on Home. In menus, go back one level.'},
+  up:{name:'Up',short:'Move up a channel, VFO step or menu item.',hold:'Repeat while held.'},
+  down:{name:'Down',short:'Move down a channel, VFO step or menu item.',hold:'Repeat while held.'},
+  star:{name:'Star / Lock',short:'Toggle reverse on Home.',hold:'Lock or unlock the keypad.'},
+  hash:{name:'# / Scan',hold:'Start or stop scanning. Select a nonzero squelch level first.'},
+  zero:{name:'0 / Weather',short:'Enter 0.',hold:'Open weather radio.'}};
+ for(const [i,key] of ['sk1','sk2','p1','p2'].entries()){
+  guide[key]={name:key.toUpperCase(),short:assignment(report,i*2),hold:assignment(report,i*2+1)};
+ }
+ return guide;
+}
+
+export function renderUv32Help(d,target,report){
+ const detected=report?.[classicVersion]||report?.[limitsKey]?.version;
+ const wrap=el(d,'div','uv32-guide'),bar=el(d,'div','uv32-guide-bar'),body=el(d,'div');
+ const buttons=['Stock UV-32','Ham-Rx Classic'].map((title,i)=>{
+  const b=el(d,'button','',title);b.type='button';b.onclick=()=>choose(!!i);return b;
+ });
+ bar.append(...buttons,el(d,'span','muted',detected?'Read Classic '+detected:'Choose the guide for your firmware.'));
+ wrap.append(bar,body);target.append(wrap);
+ function choose(classic){
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(!!i===classic)));
+  body.replaceChildren();
+  renderGuide(d,body,classic,report);
+ }
+ choose(!!detected);
+}
+function renderGuide(d,target,classic,report){
+ const guide=classic?classicGuide(report):instructions;
  const workspace=el(d,'div','help-workspace uv32-help-workspace');
- mountBook(d,workspace);
+ if(classic)mountBook(d,target);
+ else{
+  const stock=el(d,'section','card uv32-stock-manual');
+  const intro=el(d,'div');
+  intro.append(el(d,'h3','','Baofeng UV-32 · Stock'),el(d,'p','muted','Manufacturer’s user manual'));
+  const link=el(d,'a','','Open stock manual ↗');link.href=manual;link.target='_blank';link.rel='noopener noreferrer';
+  stock.append(intro,link);target.append(stock);
+ }
  const host=el(d,'div','help-tutorial-host'),card=el(d,'section','card radio-tutorial-card');
  const heading=el(d,'div','uv32-tutorial-head');card.append(heading);
- heading.append(el(d,'h3','', 'Stock radio button tutorials'),el(d,'p','muted','Hover, focus or tap a button for its instructions.'));
+ heading.append(el(d,'h3','', classic?'Classic button guide':'Stock radio button tutorials'),el(d,'p','muted','Hover, focus or tap a button for its instructions.'));
  const zoom=el(d,'button','uv32-keypad-zoom','Zoom into keypad');zoom.type='button';zoom.setAttribute('aria-pressed','false');heading.append(zoom);
  const layout=el(d,'div','radio-tutorial-layout'),drawing=el(d,'div','radio-drawing uv32-radio-drawing');
  drawing.setAttribute('role','group');drawing.setAttribute('aria-label','UV-32 radio graphic with button tutorials');
  const sideKeys=svgNode(d,'g',{class:'uv32-side-keys'}),photo=svgNode(d,'svg',{'aria-label':'Front of the Baofeng UV-32',viewBox:'-48 0 588 1230'});
- photo.append(svgNode(d,'image',{href:'assets/uv32-front.webp',width:633,height:1254,'aria-hidden':'true'}));photo.append(sideKeys);drawing.append(photo);
+ photo.append(svgNode(d,'image',{href:'assets/uv32-front.webp',width:633,height:1254,'aria-hidden':'true'}));// Keep the photo and hit areas intact. Cover the unrelated DM-32 lettering.
+ photo.append(svgNode(d,'rect',{x:211,y:341,width:201,height:266,fill:'#000'}),
+  svgNode(d,'image',{x:213,y:342,width:198,height:264,href:classic?'assets/uv32-classic-screen.png':'assets/uv32-stock-screen.svg','aria-label':classic?'Classic home screen example':'Stock UV-32 analog screen example'}));
+ photo.append(sideKeys);drawing.append(photo);
  const panel=el(d,'section','radio-tutorial-panel');panel.id='uv32RadioTutorialPanel';panel.setAttribute('role','status');panel.setAttribute('aria-live','polite');
  const buttons=[];
- const show=key=>{const info=instructions[key];panel.replaceChildren(el(d,'h3','tutorial-key-title',`Key: ${info.name}`));panel.scrollTop=0;
+ const show=key=>{const info=guide[key];panel.replaceChildren(el(d,'h3','tutorial-key-title',`Key: ${info.name}`));panel.scrollTop=0;
   for(const [field,heading] of [['turn','Turn'],['short','Short press'],['hold','Press and hold'],['combo','PTT + SK1']])if(info[field]){
    panel.append(el(d,'h4','tutorial-action-title',heading),el(d,'p','',info[field]));
    if(field==='short'&&info.shortOptions){const list=el(d,'ul','tutorial-options');for(const [label,description] of info.shortOptions){const item=el(d,'li'),name=el(d,'strong','',label+' — ');item.append(name,d.createTextNode?d.createTextNode(description):el(d,'span','',description));list.append(item);}panel.append(list);}
@@ -70,7 +114,7 @@ export function renderUv32Help(d,target){
   for(const b of buttons)b.classList.toggle('tutorial-active',b.dataset.radioKey===key);
  };
  const bind=(node,key)=>{
-  node.dataset.radioKey=key;node.setAttribute('aria-label','Key: '+instructions[key].name);node.setAttribute('aria-controls',panel.id);
+  node.dataset.radioKey=key;node.setAttribute('aria-label','Key: '+guide[key].name);node.setAttribute('aria-controls',panel.id);
   node.onmouseenter=()=>show(key);node.onfocus=()=>show(key);node.onclick=()=>show(key);buttons.push(node);
  };
  for(const [key,shape] of Object.entries(faces)){
@@ -90,10 +134,16 @@ export function renderUv32Help(d,target){
  };
  panel.append(el(d,'span','tag','Interactive guide'),el(d,'h3','','Choose a radio button'),el(d,'p','','Choose a control on the graphic to see its short press, hold, and combined actions.'));
  layout.append(drawing,panel);card.append(layout);
- const source=el(d,'p','muted radio-tutorial-source','Button functions follow the Baofeng UV-32 user manual.');card.append(source);host.append(card);workspace.append(host);
- const reference=el(d,'div','help-reference'),manualCard=el(d,'section','card');manualCard.append(el(d,'h3','','Stock UV-32 manual'));
- const link=el(d,'a','','Open Baofeng UV-32 user manual ↗');link.href=manual;link.target='_blank';link.rel='noopener noreferrer';manualCard.append(link);
- manualCard.append(el(d,'p','muted','Only SK1 short press is identified as programmable. SK1 hold and both SK2 actions are fixed; the available SK1 choices are listed in the button guide. Button behavior may differ with radio firmware.'));
+ const source=el(d,'p','muted radio-tutorial-source',classic?'Example display. SK1, SK2, P1 and P2 show saved assignments after Read Cable.':'Illustrative stock screen. Button functions follow the Baofeng UV-32 user manual.');card.append(source);host.append(card);workspace.append(host);
+ const reference=el(d,'div','help-reference'),manualCard=el(d,'section','card');
+ if(classic){
+  manualCard.append(el(d,'h3','','Classic shortcuts'),
+   el(d,'p','','Menu → 5 Program Keys or use Read Cable → Optional settings → Programmable Keys.'),
+   el(d,'p','','Classic 1.1.76 · Hold OK for Memory/VFO. Menu → 4 → 9 selects Local 24h, Local 12h (A/P) or UTC (Z).'),
+   el(d,'p','','GPS · Amber means no position fix. The count is satellites used for a fix. Press 3 to see their IDs.'));
+ }else{
+  manualCard.append(el(d,'h3','','Stock side keys'),el(d,'p','','Stock firmware lets you change Skey1 Short under Optional settings. SK1 hold and both SK2 actions are fixed.'));
+ }
  const testCard=el(d,'section','card');testCard.append(el(d,'h3','','Cable programming'));
  const steps=el(d,'ol');for(const instruction of [
   'Close the stock CPS. Turn on the UV-32 and connect its programming cable.',

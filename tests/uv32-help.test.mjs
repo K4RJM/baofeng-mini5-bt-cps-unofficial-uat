@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {renderUv32Help} from '../scripts/uat-uv32-help.mjs';
 
+import {limitsKey} from '../scripts/uv32-ranges.mjs';
+import {classicVersion} from '../scripts/uv32-keys.mjs';
 class Element{
  constructor(tag,text=''){this.tag=tag;this.textContent=text;this.children=[];this.dataset={};this.style={};this.classList={toggle(){},contains(){return false;}};}
  append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}setAttribute(key,value){this[key]=value;}
@@ -19,4 +21,30 @@ test('UV-32 help distinguishes programmable SK1 from fixed SK2 actions',()=>{
  buttons.find(x=>x.dataset.radioKey==='sk2').onclick();
  assert.match(textOf(panel),/sweep function/i);assert.match(textOf(panel),/fixed/i);assert.match(textOf(panel),/opening the squelch/i);
  assert.doesNotMatch(textOf(root),/Skey2 Short|SK2 shortcut selector/);
+});
+
+test('UV-32 help puts the detected manual first and switches the screen and button guide together',()=>{
+ const doc={createElement:tag=>new Element(tag),createElementNS:(_ns,tag)=>new Element(tag),createTextNode:text=>new Element('#text',text)};
+ const root=new Element('main'),keys=new Uint8Array(23);
+ keys[12]=2;keys[13]=26;
+ renderUv32Help(doc,root,{[classicVersion]:'1.1.76',[limitsKey]:{version:'1.1.76',keys}});
+ const first=()=>root.querySelectorAll('section')[0].className;
+ const screen=()=>root.querySelectorAll('image').at(-1).href;
+ assert.match(first(),/classic-manual/);
+ assert.match(screen(),/uv32-classic-screen/);
+ assert.match(textOf(root),/Open flipbook/);
+ assert.doesNotMatch(textOf(root),/Open stock manual/);
+ root.querySelectorAll('button').find(x=>x.dataset.radioKey==='sk2').onclick();
+ const panel=root.querySelectorAll('section').find(x=>x.id==='uv32RadioTutorialPanel');
+ assert.match(textOf(panel),/Scan.*GPS Position/);
+ root.querySelectorAll('button').find(x=>x.textContent==='Stock UV-32').onclick();
+ assert.match(first(),/stock-manual/);
+ assert.match(screen(),/uv32-stock-screen/);
+ assert.match(textOf(root),/Open stock manual/);
+ assert.doesNotMatch(textOf(root),/Open flipbook/);
+ root.querySelectorAll('button').find(x=>x.textContent==='Ham-Rx Classic').onclick();
+ assert.match(first(),/classic-manual/);
+ root.replaceChildren();renderUv32Help(doc,root,{[classicVersion]:null});
+ assert.match(first(),/stock-manual/);
+ assert.match(root.querySelectorAll('a')[0].href,/Baofeng_UV-32_User_Manual/);
 });
