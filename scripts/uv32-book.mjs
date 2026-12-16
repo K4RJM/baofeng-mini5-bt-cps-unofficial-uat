@@ -18,9 +18,9 @@ export function mountBook(d,workspace){
 }
 async function openBook(d){
  const win=d.defaultView,dialog=el(d,'dialog'),header=el(d,'div'),footer=el(d,'div'),stage=el(d,'div');
- dialog.setAttribute('aria-label','UV-32 Classic manual');dialog.className='uv-book';
+ dialog.setAttribute('aria-label','UV-32 Classic manual');dialog.className='uv-book';dialog.id='uv32ClassicBook';
  const style=el(d,'style',[
- '.uv-book{box-sizing:border-box;width:min(96vw,1600px);max-width:96vw;height:92dvh;max-height:96dvh;padding:0;overflow:hidden;border:1px solid #38516a;border-radius:12px;color:#eff8ff;background:#102339}',
+ 'dialog#uv32ClassicBook.uv-book{box-sizing:border-box;width:min(96vw,1600px);max-width:96vw;height:92dvh;max-height:96dvh;padding:0;overflow:hidden;border:1px solid #38516a;border-radius:12px;color:#eff8ff;background:#102339}',
  '.uv-book[open]{display:flex;flex-direction:column}.uv-book::backdrop{background:#05111edb}',
  '.uv-book .uv-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;justify-content:center}.uv-book .uv-bar strong{margin-right:auto}',
  '.uv-book .uv-bar :is(button,select,a){height:auto;min-height:34px;padding:5px 10px;border:1px solid #486887;border-radius:6px;font:600 14px system-ui;background:#18344e;color:white;text-decoration:none;cursor:pointer;max-width:100%}',
@@ -37,7 +37,7 @@ async function openBook(d){
  link.href=manual;link.target='_blank';link.rel='noopener';
  const prev=btn('← Previous',()=>go(shown[0]-1)),next=btn('Next →',()=>go(shown.at(-1)+1));
  const zoom=btn('One page',()=>{single=!single;go(current);});
- header.className=footer.className='uv-bar';stage.className='uv-stage';
+ header.className=footer.className='uv-bar';stage.className='uv-stage';stage.tabIndex=-1;
  header.append(el(d,'strong','UV-32  /  Classic 1.1.75'),select,zoom,link,btn('Close',()=>dialog.close()));
  footer.append(prev,counter,next);stage.textContent='Opening manual…';
  dialog.append(style,header,stage,footer);d.body.append(dialog);dialog.showModal();
@@ -47,12 +47,13 @@ async function openBook(d){
  const cancel=()=>{for(const job of active)job.cancel();active.clear();};
  const resize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>go(current),100);};
  win.addEventListener('resize',resize);
- dialog.onclose=()=>{rev++;cancel();clearTimeout(resizeTimer);win.removeEventListener('resize',resize);task?.destroy();dialog.remove();};
- dialog.onkeydown=e=>{
-  if(e.target===select)return;
+ dialog.onclose=()=>{rev++;cancel();clearTimeout(resizeTimer);win.removeEventListener('resize',resize);d.removeEventListener('keydown',navigate);task?.destroy();dialog.remove();};
+ const navigate=e=>{
+  if(!dialog.open||e.target===select||e.altKey||e.metaKey||e.ctrlKey)return;
   const actions={ArrowLeft:()=>prev.click(),ArrowRight:()=>next.click(),Home:()=>go(1),End:()=>go(pdf.numPages)};
   if(pdf&&Object.hasOwn(actions,e.key)){e.preventDefault();actions[e.key]();}
  };
+ d.addEventListener('keydown',navigate);
  stage.ontouchstart=e=>{touch=e.touches.length===1?e.touches[0]:null;};
  stage.ontouchend=e=>{
   const end=e.changedTouches[0];
@@ -99,6 +100,7 @@ async function openBook(d){
    }));
    if(id!==rev)return;
    stage.replaceChildren(...leaves);
+   if(!dialog.contains(d.activeElement)||d.activeElement===select)stage.focus({preventScroll:true});
    if(dir&&!win.matchMedia('(prefers-reduced-motion: reduce)').matches){
     const leaf=dir>0?leaves.at(-1):leaves[0];
     leaf.style.transformOrigin=dir>0?'left':'right';
