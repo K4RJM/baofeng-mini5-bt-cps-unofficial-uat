@@ -54,7 +54,7 @@ import {limitsKey} from './uv32-ranges.mjs';
 
 function classicGuide(report){
  const guide={...instructions,
-  menu:{name:'Menu / OK',short:'Open the menu or confirm. Press a numbered shortcut to open a setting.',hold:'From Home, hold OK for Memory/VFO. Classic 1.1.76 recovers a missing channel in the same zone. For an empty zone choose Menu → 1 → 1.'},
+  menu:{name:'Menu / OK',short:'Open the menu or confirm. Press a numbered shortcut to open a setting.',hold:'From Home, hold OK for Memory/VFO. Classic 1.1.76 and later recover a missing channel in the same zone. For an empty zone choose Menu → 1 → 1.'},
   home:{name:'Back / A/B',short:'Switch A and B on Home. In menus, go back one level.'},
   up:{name:'Up',short:'Move up a channel, VFO step or menu item.',hold:'Repeat while held.'},
   down:{name:'Down',short:'Move down a channel, VFO step or menu item.',hold:'Repeat while held.'},
@@ -139,7 +139,7 @@ function renderGuide(d,target,classic,report){
  if(classic){
   manualCard.append(el(d,'h3','','Classic shortcuts'),
    el(d,'p','','Menu → 5 Program Keys or use Read Cable → Optional settings → Programmable Keys.'),
-   el(d,'p','','Classic 1.1.76 · Hold OK for Memory/VFO. Menu → 4 → 9 selects Local 24h, Local 12h (A/P) or UTC (Z).'),
+   el(d,'p','','Classic 1.1.77 · Hold OK for Memory/VFO. Menu → 4 → 9 selects Local 24h, Local 12h (A/P) or UTC (Z).'),
    el(d,'p','','GPS · Amber means no position fix. The count is satellites used for a fix. Press 3 to see their IDs.'));
  }else{
   manualCard.append(el(d,'h3','','Stock side keys'),el(d,'p','','Stock firmware lets you change Skey1 Short under Optional settings. SK1 hold and both SK2 actions are fixed.'));

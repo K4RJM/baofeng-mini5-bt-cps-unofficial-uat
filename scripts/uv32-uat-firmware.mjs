@@ -181,11 +181,11 @@ export function mountClassic(anchor,backup,onChange){
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
     <p><strong>Classic ${manifest.version} · UAT only</strong> · <a href="assets/Ham-Rx_Classic_${manifest.version}_Source.zip" download>Firmware source</a></p>
-    <p>${manifest.version==='1.1.76'
-      ? 'Hold OK for Memory/VFO. If a memory is missing, return to the first channel in the same zone. After Read Cable, set SK1, SK2, P1 and P2 under Optional settings. Choose Local 24h, Local 12h (A/P) or UTC (Z) under Menu → 4 → 9. Radio &amp; help shows the manual for the radio you read.'
-      : '<strong>Rollback selected.</strong> <a href="?radio=uv32">Switch to 1.1.76</a>'}</p>
-    <p>Previous versions &nbsp; <a href="?radio=uv32&amp;classic=1.1.75">1.1.75</a> · <a href="?radio=uv32&amp;classic=1.1.74">1.1.74</a> · <a href="?radio=uv32&amp;classic=1.1.73">1.1.73</a>. Save edits before switching, then reopen Firmware Update.</p>
-    <p>Back up your radio before installing. Only use this test with the mapped UV-32. Keep the cable connected through all ${['1.1.75','1.1.76'].includes(manifest.version)?33:30} display blocks. APRS and USB KISS remain available. Receiver diagnostics stay off.</p>
+    <p>${manifest.version==='1.1.77'
+      ? 'Classic prepares the stock frequency digits at startup for faster tuning and scanning redraws. Wait for the radio to restart and the programmer to finish checking the display blocks. Hold OK for Memory/VFO. If a memory is missing, return to the first channel in the same zone. After Read Cable, set SK1, SK2, P1 and P2 under Optional settings. Choose Local 24h, Local 12h (A/P) or UTC (Z) under Menu → 4 → 9. Radio &amp; help shows the manual for the radio you read.'
+      : '<strong>Rollback selected.</strong> <a href="?radio=uv32">Switch to 1.1.77</a>'}</p>
+    <p>Previous versions &nbsp; <a href="?radio=uv32&amp;classic=1.1.76">1.1.76</a> · <a href="?radio=uv32&amp;classic=1.1.75">1.1.75</a> · <a href="?radio=uv32&amp;classic=1.1.74">1.1.74</a> · <a href="?radio=uv32&amp;classic=1.1.73">1.1.73</a>. Save edits before switching, then reopen Firmware Update.</p>
+    <p>Back up your radio before installing. Only use this test with the mapped UV-32. Keep the cable connected through all ${['1.1.75','1.1.76','1.1.77'].includes(manifest.version)?33:30} display blocks. APRS and USB KISS remain available. Receiver diagnostics stay off.</p>
     <p><strong>AM Narrow (AMN) is available for comparison.</strong> Select Radio Settings → Receive → RX Mode → AM Narrow on the side you want to hear. Compare with AM at the same volume. This narrows the receive filter and keeps the same speaker gain. If voices sound less clear, switch back to Auto. Saved channels are unchanged.</p>
     <p><strong>Upper sideband (USB) reception is experimental.</strong> Choose Receive → RX Mode → USB on the selected A/B side. In VFO mode, tune in 100 Hz steps with the knob or arrows. The radio keeps your scan step and saved channel bandwidth. Choose Auto or restart to return to normal tuning.</p>
     <p>Auto uses AM from 108 to below 137 MHz and from 225 to below 400 MHz. Both AM and USB are receive only. USB here means upper sideband, separate from the programming cable.</p>

@@ -108,7 +108,7 @@ test('A fresh USB version read replaces the last result, and reset invalidates a
 
 test('only completed supported USB reads expose Classic keys and scan ranges to the workspace',async()=>{
  const reader=createClassicReader(()=>{});
- for(const version of ['1.1.74','1.1.75','1.1.76']){
+ for(const version of ['1.1.74','1.1.75','1.1.76','1.1.77']){
   const keys=new Uint8Array(23);keys[10]=5;
   const {port,queries}=cable(['#CLASSIC READY '+version+'\n'],keys);
   const r=await reader.readImage(port);

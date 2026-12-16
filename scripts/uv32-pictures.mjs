@@ -61,7 +61,7 @@ export function frame(slot,seq,data){
 }
 export async function upload(ask,slot,data,progress=()=>{},version="1.1.75"){
  const header=frame(slot,0,data);
- if(!['1.1.75','1.1.76'].includes(version)||await ask('?CLASSIC')!=='#CLASSIC READY '+version)throw Error('Use Read Cable with Classic 1.1.75 or 1.1.76.');
+ if(!['1.1.75','1.1.76','1.1.77'].includes(version)||await ask('?CLASSIC')!=='#CLASSIC READY '+version)throw Error('Use Read Cable with Classic 1.1.75 through 1.1.77.');
  for(let i=0;i<=bytes/32;i++){
   const reply=await ask(i?frame(slot,i,data):header);
   if(reply!==(i===bytes/32?'#PIY':'#PIK'))throw Error('Picture unconfirmed. Restart the radio, stay on Home and use Read Cable. If refused again, the slot may contain other data.');
@@ -74,7 +74,7 @@ export function mountPictures(d,content,report){
  card.append(el('h3','Startup pictures · Classic'));
  const state=report?.[limitsKey];
  if(!supportsNames(report)){
-  card.append(el('p','To load two custom pictures, use Read Cable with Classic 1.1.75 or 1.1.76. Choose your startup screen on the radio under Menu → 4 Screen & Sound → 2 Power Display.'));
+  card.append(el('p','To load two custom pictures, use Read Cable with Classic 1.1.75 through 1.1.77. Choose your startup screen on the radio under Menu → 4 Screen & Sound → 2 Power Display.'));
   content.append(card);return;
  }
  card.append(el('p','Choose Ham-Rx, Voltage, Baofeng, Custom 1 or Custom 2 on the radio under Menu → 4 → 2. A picture selected there overrides the stock logo setting below.'));

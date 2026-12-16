@@ -74,8 +74,9 @@ for(const file of [...wiredModules,...bluetoothModules,'cps-nrbf.mjs','rt950-nat
 if(!live){
  await writeFile('dist/docs/manuals/UV32-Classic-1.1.75.pdf',await readFile('docs/manuals/UV32-Classic-1.1.75.pdf'));
  await writeFile('dist/assets/Ham-Rx_Classic_1.1.75_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.75_Source.zip'));
+ await writeFile('dist/assets/Ham-Rx_Classic_1.1.77_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.77_Source.zip'));
  await writeFile('dist/assets/Ham-Rx_Classic_1.1.76_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.76_Source.zip'));
- for(const previous of ['Ham-Rx_Classic_1.1.75_UAT.bin','Ham-Rx_Classic_1.1.74_UAT.bin','assets/Ham-Rx_Classic_1.1.74_Source.zip','Ham-Rx_Classic_1.1.73_UAT.bin','assets/Ham-Rx_Classic_1.1.73_Source.zip'])
+ for(const previous of ['Ham-Rx_Classic_1.1.76_UAT.bin','Ham-Rx_Classic_1.1.75_UAT.bin','Ham-Rx_Classic_1.1.74_UAT.bin','assets/Ham-Rx_Classic_1.1.74_Source.zip','Ham-Rx_Classic_1.1.73_UAT.bin','assets/Ham-Rx_Classic_1.1.73_Source.zip'])
   await writeFile('dist/'+previous,await readFile(previous));
  const {manifest}=await import('./uv32-uat-loader.mjs');
  await writeFile('dist/docs/UI-OFL.txt',await readFile('docs/UI-OFL.txt'));
