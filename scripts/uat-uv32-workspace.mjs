@@ -1,13 +1,15 @@
+import {mountPictures} from './uv32-pictures.mjs';
+import {nameChoice,nameHint} from './uv32-names.mjs';
 import {mountRanges,steps} from './uv32-ranges.mjs';
 // UAT UV-32 views use Ham-Rx's existing navigation, card, and channel table.
-import {renderUv32Help} from './uat-uv32-help.mjs?v=20.70';
+import {renderUv32Help} from './uat-uv32-help.mjs?v=20.121';
 import {UV32_SETTING_OPTIONS} from './uat-uv32-edit.mjs?v=20.55c';
 import {emptyUv32Readout} from './uat-uv32-image.mjs';
 import {UV32_TONES,addUv32ToneOptions} from './uat-uv32-tones.mjs?v=20.61';
 const SQ_LABELS={'Code 0':'QT/DQT','Code 1':'QT/DQT*DTMF','Code 2':'QT/DQT+DTMF','Code 3':'Unknown (code 3)'};
 const COL_HELP={
  number:'Channel slot number, 1–1000. Channels are grouped into ten zones of 100 slots.',
- name:'Name shown on the radio for this channel; up to 12 plain-text characters.',
+ name:'Use Read Cable with Classic 1.1.75 for up to 16 characters that fit. Stock uses 12.',
  rx:'Frequency the radio listens on, in MHz.',
  rxTone:'Receive CTCSS tone or DCS code required to hear a signal. Off accepts any tone.',
  tx:'Frequency the radio transmits on, in MHz. Off makes this channel receive-only.',
@@ -117,7 +119,7 @@ export function createUv32Workspace({document:d,select,getCapture,onEdit,onUndo,
   const content=$('content');content.replaceChildren();
   if(section==='Channels')renderChannels(content,capture);
   else if(section==='Optional settings'){
-   const card=box('Radio Function');card.append(radioFunction(readout.functionFields));content.append(card);
+   const card=box('Radio Function');card.append(radioFunction(readout.functionFields));mountPictures(d,content,capture);content.append(card);
   }else if(section==='VFO A / B'){
    const wrap=el('div','uv32-vfo-grid');for(const [name,fields] of [['VFO A',readout.vfoA],['VFO B',readout.vfoB]]){const card=box(name),side=name.slice(-1);for(const [key,value] of fields){if(key==='Step code' && steps[value]){card.append(field('Step',steps[value],v=>onEdit('vfo',{side,field:key,value:steps.indexOf(v)}),steps));continue;}if(key==='Offset bytes'){const bytes=String(value).split(' ').map(x=>parseInt(x,16));const offset=bytes.every(x=>x>=0&&x<=9)?(Number(bytes.join(''))/1000).toFixed(3):value;card.append(field('Offset MHz',offset,v=>onEdit('vfo',{side,field:'Offset MHz',value:v})));continue;}if(['Frequency MHz','RX tone code','TX tone code','Busy Lock','Power code','Bandwidth','FHSS','Signalling code','Offset direction code','Step code','SQ Mode code'].includes(key)){const shown=key==='Power code'?['High','Low','Medium'][value]??value:value;const options=key==='Busy Lock'||key==='FHSS'?['Off','On']:key==='Bandwidth'?['Wide','Narrow']:key==='Power code'?['High','Low','Medium']:null;card.append(field(key,shown,v=>onEdit('vfo',{side,field:key,value:v}),options));}else card.append(pairs([[key,value]]));}wrap.append(card);}mountRanges(d,wrap,capture);content.append(wrap);
    const limits=box('Shared scan limits · whole MHz');
@@ -175,7 +177,8 @@ export function createUv32Workspace({document:d,select,getCapture,onEdit,onUndo,
   const toolbar=el('div','toolbar'),controls=el('div','toolbar-controls');
   const input=el('input');input.type='search';input.id='uv32ChannelSearch';input.placeholder='Search name, frequency, channel';input.setAttribute('aria-label','Search UV-32 channels');input.value=search;input.oninput=()=>{search=input.value;page=0;renderChannelsOnly();};controls.append(input);
   const emptyLabel=el('label','check'),checkbox=el('input');checkbox.type='checkbox';checkbox.checked=showEmpty;checkbox.onchange=()=>{showEmpty=checkbox.checked;page=0;renderChannelsOnly();};emptyLabel.append(checkbox,'Show empty slots');controls.append(emptyLabel);
-  toolbar.append(controls);
+  nameChoice(d,controls,capture,render);toolbar.append(controls);
+  if(capture?.hasClassicNames)card.append(el('p','muted','Write Cable keeps Classic names. Stock DAT and CHIRP exports use the first 12 characters.'));
   if(excess){
    const review=button('Review '+excess+' extra channel'+(excess===1?'':'s'),()=>goBank(11));
    review.title='Remove '+excess+' before writing. The radio holds 1,000 channels.';toolbar.append(review);
@@ -260,7 +263,7 @@ export function createUv32Workspace({document:d,select,getCapture,onEdit,onUndo,
      else if(choices[key]){for(const option of choices[key]){const item=el('option','',key==='squelch'?SQ_LABELS[option]:option);item.value=option;input.append(item);}if(!choices[key].includes(value)){const item=el('option','',key==='squelch'?(SQ_LABELS[value]??value):value);item.value=value;input.prepend(item);}input.value=value;}
      else input.value=value;
      input.setAttribute('aria-label',`Channel ${number} ${label}`);input.title=key==='squelch'?sqHelp(value):COL_HELP[key];inputs[key]=input;initial[key]=value;
-     wrap.append(caption,input);form.append(wrap);
+     wrap.append(caption,input);if(key==='name')nameHint(input,getCapture(),wrap);form.append(wrap);
     }
     editor.append(form);
     const actions=el('div','dialog-actions channel-editor-actions'),navigation=el('div','editor-navigation');
@@ -287,7 +290,7 @@ export function createUv32Workspace({document:d,select,getCapture,onEdit,onUndo,
    else if(choices[key]){for(const value of choices[key]){const option=el('option','',key==='squelch'?SQ_LABELS[value]:value);option.value=value;control.append(option);}if(!choices[key].includes(initial)){const option=el('option','',key==='squelch'?(SQ_LABELS[initial]??initial):initial);option.value=initial;control.prepend(option);}control.value=initial;}
    else{control.value=initial;if(key==='rx'||key==='tx')control.inputMode='decimal';}
    control.setAttribute('aria-label',`Channel ${row.number} ${label}`);control.title=key==='squelch'?sqHelp(initial):COL_HELP[key];
-   tr.dataset.editing='true';tr.onclick=null;tr.onkeydown=null;cell.replaceChildren(el('span','',cell.textContent),control);
+   tr.dataset.editing='true';tr.onclick=null;tr.onkeydown=null;cell.replaceChildren(el('span','',cell.textContent),control);if(key==='name')nameHint(control,getCapture(),cell);
    let finished=false;
    const finish=(cancel,keepInvalid=false)=>{
     if(finished)return false;

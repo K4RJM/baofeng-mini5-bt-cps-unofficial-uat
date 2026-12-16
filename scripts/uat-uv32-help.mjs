@@ -48,11 +48,13 @@ const svgNode=(d,tag,attributes)=>{
  return node;
 };
 const el=(d,tag,cls,text)=>{const node=d.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
+import {mountBook} from './uv32-book.mjs';
 export function renderUv32Help(d,target){
  const workspace=el(d,'div','help-workspace uv32-help-workspace');
+ mountBook(d,workspace);
  const host=el(d,'div','help-tutorial-host'),card=el(d,'section','card radio-tutorial-card');
  const heading=el(d,'div','uv32-tutorial-head');card.append(heading);
- heading.append(el(d,'h3','', 'Radio button tutorials'),el(d,'p','muted','Hover, focus or tap a button for its instructions.'));
+ heading.append(el(d,'h3','', 'Stock radio button tutorials'),el(d,'p','muted','Hover, focus or tap a button for its instructions.'));
  const zoom=el(d,'button','uv32-keypad-zoom','Zoom into keypad');zoom.type='button';zoom.setAttribute('aria-pressed','false');heading.append(zoom);
  const layout=el(d,'div','radio-tutorial-layout'),drawing=el(d,'div','radio-drawing uv32-radio-drawing');
  drawing.setAttribute('role','group');drawing.setAttribute('aria-label','UV-32 radio graphic with button tutorials');
@@ -89,7 +91,7 @@ export function renderUv32Help(d,target){
  panel.append(el(d,'span','tag','Interactive guide'),el(d,'h3','','Choose a radio button'),el(d,'p','','Choose a control on the graphic to see its short press, hold, and combined actions.'));
  layout.append(drawing,panel);card.append(layout);
  const source=el(d,'p','muted radio-tutorial-source','Button functions follow the Baofeng UV-32 user manual.');card.append(source);host.append(card);workspace.append(host);
- const reference=el(d,'div','help-reference'),manualCard=el(d,'section','card');manualCard.append(el(d,'h3','','UV-32 manual'));
+ const reference=el(d,'div','help-reference'),manualCard=el(d,'section','card');manualCard.append(el(d,'h3','','Stock UV-32 manual'));
  const link=el(d,'a','','Open Baofeng UV-32 user manual ↗');link.href=manual;link.target='_blank';link.rel='noopener noreferrer';manualCard.append(link);
  manualCard.append(el(d,'p','muted','Only SK1 short press is identified as programmable. SK1 hold and both SK2 actions are fixed; the available SK1 choices are listed in the button guide. Button behavior may differ with radio firmware.'));
  const testCard=el(d,'section','card');testCard.append(el(d,'h3','','Cable programming'));

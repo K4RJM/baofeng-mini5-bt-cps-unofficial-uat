@@ -12,7 +12,7 @@ const instructions={
  flashing:'Writing firmware. Keep the radio on and the cable connected.',
  restarting:'Restarting the radio…',
  'checking-application':'Waiting for Classic to start. Allow up to two minutes.',
- fonts:'Installing lettering. Keep USB connected.',
+ fonts:'Installing lettering and icons. Keep USB connected.',
  artwork:'Checking startup artwork. Keep the cable connected.',
  complete:'Startup confirmed. Closing the port…',
  failed:'Waiting for the port to close…',
@@ -172,12 +172,12 @@ export function mountClassic(anchor,backup,onChange){
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
-    <p><strong>${manifest.version} · ${manifest.version==='1.1.74'?'Numbered menus and P1/P2 labels':'Previous firmware'} · UAT only.</strong> <a href="assets/Ham-Rx_Classic_${manifest.version}_Source.zip" download>Firmware source</a> See docs/Mini-receiver.md in the ZIP. Lato Semibold lettering and factory medium frequency digits. The installer uses 60 KiB of external flash at 0x1D8000–0x1E6FFF for fonts. Only use this test with the mapped UV-32. Keep the USB cable connected through all 30 font blocks.</p>
-    <p>${manifest.version==='1.1.74'
-      ? '<strong>UV-32.</strong> Use 1–9 to open settings and OK to confirm actions. Menu 4 → 8 turns on optional P1/P2 labels. Program Channel now groups Tones and Options. The receiver setup and calibration stay unchanged.'
-      : '<strong>Rollback selected.</strong> <a href="?radio=uv32">Switch to 1.1.74</a>'}</p>
-    <p>Previous versions &nbsp; <a href="?radio=uv32&amp;classic=1.1.73">1.1.73</a> · <a href="?radio=uv32&amp;classic=1.1.72">1.1.72</a>. Save any edits before switching. Reopen Firmware Update after the page reloads.</p>
-    <p>Back up your radio before installing. APRS and USB KISS remain available. Receiver diagnostics stay off in 1.1.74.</p>
+    <p><strong>${manifest.version} · ${manifest.version==='1.1.75'?'Startup pictures and illustrated manual':'Previous firmware'} · UAT only.</strong> <a href="assets/Ham-Rx_Classic_${manifest.version}_Source.zip" download>Firmware source</a> See docs/Mini-receiver.md in the ZIP. Lato Semibold lettering and factory medium frequency digits. The installer uses 60 KiB of external flash at 0x1D8000–0x1E6FFF for fonts. Only use this test with the mapped UV-32. Keep the USB cable connected through all 30 font blocks.</p>
+    <p>${manifest.version==='1.1.75'
+      ? '<strong>UV-32.</strong> Menu 4 → 2 selects Ham-Rx, Voltage, Baofeng or either custom picture. Use Read Cable and Optional settings to load a picture. Classic names can use up to 16 characters within the display width. Stock stays at 12. Open the Classic manual in Radio &amp; help. The receiver setup and calibration stay unchanged.'
+      : '<strong>Rollback selected.</strong> <a href="?radio=uv32">Switch to 1.1.75</a>'}</p>
+    <p>Previous versions &nbsp; <a href="?radio=uv32&amp;classic=1.1.74">1.1.74</a> · <a href="?radio=uv32&amp;classic=1.1.73">1.1.73</a>. Save any edits before switching. Reopen Firmware Update after the page reloads.</p>
+    <p>Back up your radio before installing. APRS and USB KISS remain available. Receiver diagnostics stay off in 1.1.75.</p>
     <p><strong>AM Narrow (AMN) is available for comparison.</strong> Select Radio Settings → Receive → RX Mode → AM Narrow on the side you want to hear. Compare with AM at the same volume. This narrows the receive filter and keeps the same speaker gain. If voices sound less clear, switch back to Auto. Saved channels are unchanged.</p>
     <p><strong>Upper sideband (USB) reception is experimental.</strong> Choose Receive → RX Mode → USB on the selected A/B side. In VFO mode, tune in 100 Hz steps with the knob or arrows. The radio keeps your scan step and saved channel bandwidth. Choose Auto or restart to return to normal tuning.</p>
     <p>Auto uses AM from 108 to below 137 MHz and from 225 to below 400 MHz. Both AM and USB are receive only. USB here means upper sideband, separate from the programming cable.</p>
@@ -238,8 +238,8 @@ export function mountClassic(anchor,backup,onChange){
   const update=r=>{
    progress.hidden=false;
    if(r.phase==='fonts'){
-    progress.max=30;progress.value=r.fontBlocks;
-    status.textContent=instructions.fonts+' '+r.fontBlocks+' / 30';close.disabled=true;return;
+    progress.max=r.fontTotal;progress.value=r.fontBlocks;
+    status.textContent=instructions.fonts+' '+r.fontBlocks+' / '+r.fontTotal;close.disabled=true;return;
    }
    progress.max=manifest.pages;
    progress.value=r.blocksAcknowledged;
@@ -280,7 +280,7 @@ export function mountClassic(anchor,backup,onChange){
      describe();
     }
     if(report.completed){
-     status.textContent=(report.fonts==='verified'?'Classic '+manifest.version+' and lettering verified. Lettering activates automatically.':'Firmware started but lettering is unconfirmed. Save the report. The built-in fallback remains available.')+
+     status.textContent=(report.fonts==='verified'?'Classic '+manifest.version+' and display artwork verified.':'Firmware started but display artwork is unconfirmed. Save the report. Text may appear small and icons may be missing.')+
       (report.artwork==='verified'?' Startup logo verified for next boot.':report.artwork==='present'?' Startup logo already installed.':' Startup logo unconfirmed. Text startup is available.');
     }else{
      status.textContent=(report.error?.message||'Startup unconfirmed.')+
