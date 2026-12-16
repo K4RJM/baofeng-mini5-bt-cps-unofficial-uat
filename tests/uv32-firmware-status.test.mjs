@@ -12,6 +12,7 @@ test('Classic compares numeric versions and never treats an unknown version as a
  assert.equal(classicStatus('1.1.80'),'available');
  assert.equal(classicStatus('1.1.81'),'available');
  assert.equal(classicStatus('1.1.82'),'available');
+ assert.equal(classicStatus('1.1.83'),'available');
  assert.equal(classicStatus('1.1.9','1.1.10'),'available');
  assert.equal(classicStatus('1.2.0','1.1.99'),'newer');
  assert.equal(classicStatus('2.0.0','1.9.9'),'newer');
@@ -114,15 +115,15 @@ test('A fresh USB version read replaces the last result, and reset invalidates a
 
 test('only completed supported USB reads expose Classic keys and scan ranges to the workspace',async()=>{
  const reader=createClassicReader(()=>{});
- for(const version of ['1.1.74','1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83']){
+ for(const version of ['1.1.74','1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84']){
   const keys=new Uint8Array(23);keys[10]=5;
   const {port,queries}=cable(['#CLASSIC READY '+version+'\n'],keys);
   const r=await reader.readImage(port);
   assert.equal(r[classicVersion],version);
   assert.equal(r[limitsKey].version,version);
   assert.equal(r[limitsKey].data.length,16);
-  assert.equal(r[limitsKey].powerDisplay,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83'].includes(version)?2:null);
-  assert.equal(queries.filter(x=>x==='?HR4\n').length,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83'].includes(version)?1:0);
+  assert.equal(r[limitsKey].powerDisplay,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84'].includes(version)?2:null);
+  assert.equal(queries.filter(x=>x==='?HR4\n').length,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84'].includes(version)?1:0);
   assert.equal(r[limitsKey].port,port);
   assert.deepEqual(r[limitsKey].keys,version==='1.1.74'?null:keys);
   assert.equal(queries.filter(x=>x==='?HR2\n').length,version==='1.1.74'?0:1);
