@@ -159,7 +159,7 @@ function keySummary(d,report,show){
   section.append(el(d,'p','muted','Hold time '+times[state.keys[9]]+'  ·  Quick Channel '+(quick?(String(quick).padStart(3,'0')+(channel?.name?' · '+channel.name:'')):'Off')));
   if(state.keyDraft)section.append(el(d,'p','muted','Unsaved edits are in Optional settings. This table shows the saved settings.'));
  }else{
-  section.append(el(d,'p','muted',state?.version&&keyCapable(state.version)?'Assignments unavailable. Stop scanning and use Read Cable again.':'Use Read Cable with Classic 1.1.75–1.1.81 to see saved assignments. These are menu shortcuts.'));
+  section.append(el(d,'p','muted',state?.version&&keyCapable(state.version)?'Assignments unavailable. Stop scanning and use Read Cable again.':'Use Read Cable with Classic 1.1.75–1.1.82 to see saved assignments. These are menu shortcuts.'));
  }
  section.append(el(d,'p','','To change a key, use Menu → 5 Program Keys or Optional settings → Programmable Keys → Save keys to radio.'));
  return {section,select:key=>controls.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent.toLowerCase()===key)))};
@@ -272,9 +272,10 @@ function renderGuide(d,target,classic,report){
   reference.append(keyReference(d));
   manualCard.append(el(d,'h3','','Classic shortcuts'),
    el(d,'p','','Menu → 4 → 2 → Baofeng selects the factory picture in external memory. Only Custom 1 and Custom 2 need an upload.'),
-   el(d,'p','','Classic 1.1.81 · On the radio, open Menu → 3 Radio Setup → 1 Receive → 7 RX Graph. Choose Waveform (5 seconds of RX audio) or Signal History (30 seconds of signal strength) and press OK. With the subchannel hidden, your choice applies to calls on a channel and during scanning. Between calls you see signal history on a channel or Last heard while scanning. The S-meter stays visible.'),
-   el(d,'p','','Classic 1.1.80–81 · Open Menu → 4 Screen & Sound → Theme. Choose with the knob or arrows and press OK. To hide the subchannel, open 7 Subchannel in the same menu.'),
-   el(d,'p','','Classic 1.1.78–79 · Read Cable → Optional settings → Power Display. Select Ham-Rx, Baofeng, Custom 1, Custom 2 or Voltage, then Save display to radio. To switch on the radio, use Menu → 4 → 2 and press OK.'),
+   el(d,'p','','Classic 1.1.82 · Menu → 4 → 0 opens Theme. Choose Classic, Phosphor or Violet for a dark screen, or Daylight, Paper or Mint for a lighter one. Use the knob or arrows and press OK to save. Back cancels. The 0 key selects item 10 in numbered menus. In Select Zone, press OK to confirm the zone.'),
+   el(d,'p','','Glacier becomes Phosphor and Amber becomes Violet. On 1.1.80–81, scroll to Theme under Menu → 4 instead.'),
+   el(d,'p','','Classic 1.1.81–82 · Hide the subchannel with Menu → 4 → 7. Choose Waveform or Signal History for calls under Menu → 3 → 1 → 7 RX Graph. Between calls you see signal history or, while scanning, Last heard. The S-meter remains visible.'),
+   el(d,'p','','Classic 1.1.78–82 · Read Cable → Optional settings → Power Display. Select Ham-Rx, Baofeng, Custom 1, Custom 2 or Voltage, then Save display to radio. To switch on the radio, use Menu → 4 → 2 and press OK.'),
    el(d,'p','','Hold OK for Memory/VFO. Menu → 4 → 9 selects Local 24h, Local 12h (A/P) or UTC (Z).'),
    el(d,'p','','GPS · Amber means no position fix. The count is satellites used for a fix. Press 3 to see their IDs.'));
  }else{
