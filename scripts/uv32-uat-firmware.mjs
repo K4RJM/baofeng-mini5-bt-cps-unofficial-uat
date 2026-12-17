@@ -14,7 +14,7 @@ const instructions={
  flashing:'Writing firmware. Keep the radio on and the cable connected.',
  restarting:'Restarting the radio…',
  'checking-application':'Waiting for Classic to start. Allow up to two minutes.',
- fonts:'Installing lettering and icons. Keep USB connected.',
+ fonts:'Installing display and menu data. Keep USB connected.',
  artwork:'Checking startup artwork. Keep the cable connected.',
  complete:'Startup confirmed. Closing the port…',
  failed:'Waiting for the port to close…',
@@ -186,11 +186,11 @@ export function mountClassic(anchor,backup,onChange){
     <p data-version aria-live="polite"></p>
     <button type="button" data-check>Check version by USB</button>
     <p><strong>Classic ${manifest.version} · UAT only</strong> · <a href="assets/Ham-Rx_Classic_${manifest.version}_Source.zip" download>Firmware source</a></p>
-    <p>${manifest.version==='1.1.87'
-      ? 'This test build skips duplicate receiver status checks while listening and avoids a storage wake on VFO scan steps. Signal sampling and busy-channel checks before transmission remain in place. RF settings and menus are unchanged. Hardware testing is pending.'
-      : '<strong>Rollback selected.</strong> <a href="?radio=uv32">Switch to 1.1.87</a>'}</p>
-    <p>Previous versions &nbsp; <a href="?radio=uv32&amp;classic=1.1.86">1.1.86</a> · <a href="?radio=uv32&amp;classic=1.1.85">1.1.85</a> · <a href="?radio=uv32&amp;classic=1.1.84">1.1.84</a> · <a href="?radio=uv32&amp;classic=1.1.83">1.1.83</a> · <a href="?radio=uv32&amp;classic=1.1.82">1.1.82</a> · <a href="?radio=uv32&amp;classic=1.1.81">1.1.81</a> · <a href="?radio=uv32&amp;classic=1.1.80">1.1.80</a> · <a href="?radio=uv32&amp;classic=1.1.78">1.1.78</a> · <a href="?radio=uv32&amp;classic=1.1.77">1.1.77</a> · <a href="?radio=uv32&amp;classic=1.1.76">1.1.76</a> · <a href="?radio=uv32&amp;classic=1.1.75">1.1.75</a> · <a href="?radio=uv32&amp;classic=1.1.74">1.1.74</a> · <a href="?radio=uv32&amp;classic=1.1.73">1.1.73</a>. Save edits before switching, then reopen Firmware Update.</p>
-    <p>Back up your radio before installing. Only use this test with the mapped UV-32. Keep the cable connected through all ${['1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87'].includes(manifest.version)?36:['1.1.80','1.1.81'].includes(manifest.version)?35:['1.1.75','1.1.76','1.1.77','1.1.78'].includes(manifest.version)?33:30} display blocks. APRS and USB KISS remain available. Receiver diagnostics stay off.</p>
+    <p>${manifest.version==='1.1.88'
+      ? 'Hardware test build. NR Soft and Med join Off and Std. Std keeps your previous NR On setting. Menus now share memory with APRS. Classic compacts the Baofeng picture into blank space on your radio. Keep USB connected through 38 blocks, menu verification and picture setup. The faster splash starts on the next boot.'
+      : '<strong>Rollback selected.</strong> <a href="?radio=uv32">Switch to 1.1.88</a>'}</p>
+    <p>Previous versions &nbsp; <a href="?radio=uv32&amp;classic=1.1.87">1.1.87</a> · <a href="?radio=uv32&amp;classic=1.1.86">1.1.86</a> · <a href="?radio=uv32&amp;classic=1.1.85">1.1.85</a> · <a href="?radio=uv32&amp;classic=1.1.84">1.1.84</a> · <a href="?radio=uv32&amp;classic=1.1.83">1.1.83</a> · <a href="?radio=uv32&amp;classic=1.1.82">1.1.82</a> · <a href="?radio=uv32&amp;classic=1.1.81">1.1.81</a> · <a href="?radio=uv32&amp;classic=1.1.80">1.1.80</a> · <a href="?radio=uv32&amp;classic=1.1.78">1.1.78</a> · <a href="?radio=uv32&amp;classic=1.1.77">1.1.77</a> · <a href="?radio=uv32&amp;classic=1.1.76">1.1.76</a> · <a href="?radio=uv32&amp;classic=1.1.75">1.1.75</a> · <a href="?radio=uv32&amp;classic=1.1.74">1.1.74</a> · <a href="?radio=uv32&amp;classic=1.1.73">1.1.73</a>. Save edits before switching, then reopen Firmware Update.</p>
+    <p>Back up your radio before installing. Only use this test with the mapped UV-32. Keep the cable connected through all ${manifest.version==='1.1.88'?38:['1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87'].includes(manifest.version)?36:['1.1.80','1.1.81'].includes(manifest.version)?35:['1.1.75','1.1.76','1.1.77','1.1.78'].includes(manifest.version)?33:30} display blocks. APRS and USB KISS remain available. Receiver diagnostics stay off.</p>
     <p><strong>AM Narrow (AMN) is available for comparison.</strong> Select Radio Settings → Receive → RX Mode → AM Narrow on the side you want to hear. Compare with AM at the same volume. This narrows the receive filter and keeps the same speaker gain. If voices sound less clear, switch back to Auto. Saved channels are unchanged.</p>
     <p><strong>Upper sideband (USB) reception is experimental.</strong> Choose Receive → RX Mode → USB on the selected A/B side. In VFO mode, tune in 100 Hz steps with the knob or arrows. The radio keeps your scan step and saved channel bandwidth. Choose Auto or restart to return to normal tuning.</p>
     <p>Auto uses AM from 108 to below 137 MHz and from 225 to below 400 MHz. Both AM and USB are receive only. USB here means upper sideband, separate from the programming cable.</p>
@@ -252,7 +252,7 @@ export function mountClassic(anchor,backup,onChange){
    progress.hidden=false;
    if(r.phase==='fonts'){
     progress.max=r.fontTotal;progress.value=r.fontBlocks;
-    status.textContent=instructions.fonts+' '+r.fontBlocks+' / '+r.fontTotal;close.disabled=true;return;
+    status.textContent=r.menuVerified?'Checking the compact Baofeng splash. Keep USB connected.':instructions.fonts+' '+r.fontBlocks+' / '+r.fontTotal;close.disabled=true;return;
    }
    progress.max=manifest.pages;
    progress.value=r.blocksAcknowledged;
@@ -293,7 +293,8 @@ export function mountClassic(anchor,backup,onChange){
      describe();
     }
     if(report.completed){
-     status.textContent=(report.fonts==='verified'?'Classic '+manifest.version+' and display artwork verified.':'Firmware started but display artwork is unconfirmed. Save the report. Text may appear small and icons may be missing.')+
+     status.textContent=(report.menuVerified?'Classic 1.1.88 started. Display and menu data verified.':report.fonts==='verified'?'Classic '+manifest.version+' and display artwork verified.':'Firmware started but display artwork is unconfirmed. Save the report. Text may appear small and icons may be missing.')+
+      (report.menuVerified?(report.compactSplash==='present'||report.compactSplash==='verified'?' Compact Baofeng splash verified.':' Compact splash unconfirmed. Original picture retained.'):'')+
       (report.artwork==='verified'?' Startup logo verified for next boot.':report.artwork==='present'?' Startup logo already installed.':' Startup logo unconfirmed. Text startup is available.');
     }else{
      status.textContent=(report.error?.message||'Startup unconfirmed.')+
