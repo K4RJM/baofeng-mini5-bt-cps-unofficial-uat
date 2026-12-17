@@ -24,7 +24,7 @@ function mock(fault){
     }
  },async read(){return Buffer.from('#UF'+response+'\n')}};
 }
-test('1.1.90 transfers the matched pack and requires final verification',async()=>{
+test('1.1.91 transfers the matched pack and requires final verification',async()=>{
  const port=mock(),r={};
  assert.equal(await installFonts(port,r,()=>{}),'verified');
  assert.equal(r.menuVerified,true);
@@ -61,7 +61,7 @@ test('occupied flash keeps original picture without reporting a compact splash',
  assert.equal(r.compactSplash,'unconfirmed');
 });
 
-test('1.1.88 rollback transfers its original module after 1.1.90', async()=>{
+test('1.1.88 rollback transfers its original module after 1.1.91', async()=>{
  const previous=globalThis.location;
  try{
   globalThis.location={search:'?classic=1.1.88'};
@@ -78,11 +78,28 @@ test('1.1.88 rollback transfers its original module after 1.1.90', async()=>{
  }
 });
 
-test('1.1.89 rollback transfers its original module after 1.1.90', async()=>{
+test('1.1.89 rollback transfers its original module after 1.1.91', async()=>{
  const previous=globalThis.location;
  try{
   globalThis.location={search:'?classic=1.1.89'};
   const old=await import('../scripts/uv32-uat-loader.mjs?test=menuRollback89');
+  const r={},port=mock();
+  assert.equal(await old.installFonts(port,r,()=>{}),'verified');
+  assert.equal(r.menuVerified,true);
+  assert.equal(port.packet.length,40);
+  assert.notEqual(old.manifest.uiPackSha256,manifest.uiPackSha256);
+  assert.equal(createHash('sha256').update(Buffer.concat(port.packet.slice(0,38))).digest('hex'),old.manifest.uiPackSha256);
+ }finally{
+  if(previous===undefined)delete globalThis.location;
+  else globalThis.location=previous;
+ }
+});
+
+test('1.1.90 rollback transfers its original module after 1.1.91', async()=>{
+ const previous=globalThis.location;
+ try{
+  globalThis.location={search:'?classic=1.1.90'};
+  const old=await import('../scripts/uv32-uat-loader.mjs?test=menuRollback90');
   const r={},port=mock();
   assert.equal(await old.installFonts(port,r,()=>{}),'verified');
   assert.equal(r.menuVerified,true);
