@@ -3,7 +3,7 @@ import {mountPictures} from './uv32-pictures.mjs';
 import {nameChoice,nameHint} from './uv32-names.mjs';
 import {mountRanges,steps} from './uv32-ranges.mjs';
 // UAT UV-32 views use Ham-Rx's existing navigation, card, and channel table.
-import {renderUv32Help} from './uat-uv32-help.mjs?v=20.144';
+import {renderUv32Help} from './uat-uv32-help.mjs?v=20.145';
 import {UV32_SETTING_OPTIONS} from './uat-uv32-edit.mjs?v=20.55c';
 import {emptyUv32Readout} from './uat-uv32-image.mjs';
 import {UV32_TONES,addUv32ToneOptions} from './uat-uv32-tones.mjs?v=20.61';
