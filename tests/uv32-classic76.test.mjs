@@ -33,7 +33,7 @@ test('no invalid shortcut, truncated response or failed checksum is accepted',()
  }
 });
 test('key saves compare old bytes then verify the new bytes independently',async()=>{
- for(const version of ['1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88']){
+ for(const version of ['1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89']){
   const keys=snapshot(),desired=editKeys(keys,edit);
   const responses=['#CLASSIC READY '+version,reply(keys),reply(desired),reply(desired)],sent=[];
   const result=await saveKeys(async q=>{sent.push(q);return responses.shift();},{version,keys},edit);
@@ -52,7 +52,7 @@ test('different version and stale or unconfirmed changes fail without a second w
  }
 });
 test('default UAT firmware, boot vectors, SHA-256 and display pack match',async()=>{
- assert.equal(manifest.version,'1.1.88');
+ assert.equal(manifest.version,'1.1.89');
  const bytes=await readFile(new URL('../'+manifest.binary,import.meta.url));
  const result=await validateFirmware(bytes,manifest);
  assert.equal(result.sha256,manifest.sha256);
@@ -165,6 +165,20 @@ test('Classic 1.1.87 rollback still verifies its original image and 36 display b
   globalThis.location={search:'?classic=1.1.87'};
   const old=await import('../scripts/uv32-uat-loader.mjs?test=rollback87');
   assert.equal(old.manifest.version,'1.1.87');
+  const bytes=await readFile(new URL('../'+old.manifest.binary,import.meta.url));
+  assert.equal((await old.validateFirmware(bytes,old.manifest)).sha256,old.manifest.sha256);
+  await old.verifyPack();
+ }finally{
+  if(previous===undefined)delete globalThis.location;
+  else globalThis.location=previous;
+ }
+});
+test('Classic 1.1.88 rollback still verifies its original image and 38 display blocks',async()=>{
+ const previous=globalThis.location;
+ try{
+  globalThis.location={search:'?classic=1.1.88'};
+  const old=await import('../scripts/uv32-uat-loader.mjs?test=rollback88');
+  assert.equal(old.manifest.version,'1.1.88');
   const bytes=await readFile(new URL('../'+old.manifest.binary,import.meta.url));
   assert.equal((await old.validateFirmware(bytes,old.manifest)).sha256,old.manifest.sha256);
   await old.verifyPack();
