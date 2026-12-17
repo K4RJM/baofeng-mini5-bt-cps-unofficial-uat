@@ -33,7 +33,7 @@ test('no invalid shortcut, truncated response or failed checksum is accepted',()
  }
 });
 test('key saves compare old bytes then verify the new bytes independently',async()=>{
- for(const version of ['1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89']){
+ for(const version of ['1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90']){
   const keys=snapshot(),desired=editKeys(keys,edit);
   const responses=['#CLASSIC READY '+version,reply(keys),reply(desired),reply(desired)],sent=[];
   const result=await saveKeys(async q=>{sent.push(q);return responses.shift();},{version,keys},edit);
@@ -52,7 +52,7 @@ test('different version and stale or unconfirmed changes fail without a second w
  }
 });
 test('default UAT firmware, boot vectors, SHA-256 and display pack match',async()=>{
- assert.equal(manifest.version,'1.1.89');
+ assert.equal(manifest.version,'1.1.90');
  const bytes=await readFile(new URL('../'+manifest.binary,import.meta.url));
  const result=await validateFirmware(bytes,manifest);
  assert.equal(result.sha256,manifest.sha256);
