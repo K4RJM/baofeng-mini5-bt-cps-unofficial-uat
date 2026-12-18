@@ -229,10 +229,10 @@
   "maintenance": {
     "version": "1.1.103",
     "binary": "gps-maintenance.bin",
-    "buildId": "0ad1082d9246e6948f0155790b1e629f",
-    "bytes": 20292,
-    "pages": 20,
-    "sha256": "59c8aaf7a89214a4a74d3f3888461566791d8d268981e406363373f98ca178fa",
+    "buildId": "3f818c4908ab433753f89c3967fdd0bc",
+    "bytes": 20584,
+    "pages": 21,
+    "sha256": "8890a2053302095972288b12b5bd0393ea491af52a7609b4de7bcf05e9e51780",
     "applicationStart": 134221824,
     "applicationEndExclusive": 134344704,
     "stackPointer": 536879104,
@@ -260,11 +260,11 @@
       }
     ],
     "freshProtocol": "SF-art-v1",
-    "manifestSha256": "7187aa7bf92962a33a42718779d3a06fb8b5ae5fbe004bdea3130ad87829c873"
+    "manifestSha256": "b7f6fc26239d18e784c3e9c7c0a26fff80a381ef57a151c459455487d3d21949"
   },
   "installer": {
     "filename": "classic-uat.html",
-    "bytes": 420589,
-    "sha256": "f289df2d0f762c40dfef35ea3c793970d974b82ebf6a122c76e75b11f5e7a945"
+    "bytes": 424545,
+    "sha256": "154e98223cdecf56ca1f82bdba0a9871e4e1cbc8e8e9a70aa42510ad01d29e15"
   }
 }
