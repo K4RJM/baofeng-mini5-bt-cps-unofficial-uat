@@ -184,6 +184,12 @@ export function mountClassic(anchor,backup,onChange){
     </style>
     <h2 id="classicTitle">UV-32 · Classic ${manifest.version} UAT</h2>
     <p data-version aria-live="polite"></p>
+    <details data-lab><summary style="cursor:pointer;font-weight:600">GPS-LAB 02e · experimental</summary>
+     <p>For UV-32 radios already running GPS-LAB 02d only. The normal Classic update below does not install the lab.</p>
+     <button type="button" data-lab-open>Open GPS-LAB 02e</button>
+     <a href="assets/GPS-LAB-02e-Source.zip" download>Lab source</a>
+     <span data-lab-status aria-live="polite"></span>
+    </details>
     <button type="button" data-check>Check version by USB</button>
     <p><strong>Classic ${manifest.version} · UAT only</strong> · <a href="assets/Ham-Rx_Classic_${manifest.version}_Source.zip" download>Firmware source</a></p>
     <p>${manifest.version==='1.1.96'
@@ -222,7 +228,39 @@ export function mountClassic(anchor,backup,onChange){
   }
   describe();
   const warn=e=>{e.preventDefault();e.returnValue='';};
+  const lab=get('[data-lab-open]');
+  lab.onclick=async()=>{
+   if(checking||controller||report||button.hidden||button.disabled||lab.disabled)return;
+   lab.disabled=true;
+   const note=get('[data-lab-status]');
+   note.textContent='Checking GPS-LAB 02e…';
+   try{
+    const response=await fetch(new URL('assets/uv32-gps-02e.txt',import.meta.url),{cache:'no-cache'});
+    if(!response.ok)throw Error('Lab package unavailable.');
+    const data=await response.arrayBuffer();
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),n=>n.toString(16).padStart(2,'0')).join('');
+    if(hash!=='287caad8e5c894a14767948195aa3bc1c310a96be2e274d4c382505b906c4383')throw Error('Lab checksum mismatch. Reload UAT.');
+    if(!dialog.open||controller||checking||report||button.hidden||button.disabled)return;
+    const panel=document.createElement('dialog');
+    panel.setAttribute('aria-label','GPS-LAB 02e');
+    panel.style.cssText='width:min(920px,96vw);max-width:96vw;padding:6px;border:0;background:#102236;color:white';
+    panel.innerHTML='<button type="button">Back to firmware</button><iframe title="GPS-LAB 02e" allow="serial" style="width:100%;height:80dvh;border:0;display:block;margin-top:6px"></iframe>';
+    const frame=panel.querySelector('iframe');
+    const exit=()=>{
+     const state=frame.contentWindow?.HamRxGPSLab;
+     if(state?.getState().busy)return;
+     panel.close();panel.remove();lab.focus();
+    };
+    panel.querySelector('button').onclick=exit;
+    panel.oncancel=e=>{e.preventDefault();exit();};
+    document.body.append(panel);
+    frame.srcdoc=new TextDecoder().decode(data);
+    panel.showModal();note.textContent='';
+   }catch(error){note.textContent=error.message;}
+   finally{lab.disabled=false;}
+  };
   const sync=()=>{
+   lab.disabled=checking||!!controller||!!report||button.hidden||button.disabled;
    check.disabled=checking||!!controller||!!report||button.disabled||button.hidden||!navigator.serial||!window.isSecureContext;
    install.disabled=checking||!!report||!image||!accept.checked||!!controller||button.disabled||button.hidden;
   };

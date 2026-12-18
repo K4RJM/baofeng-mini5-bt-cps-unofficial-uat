@@ -102,6 +102,10 @@ if(!live){
  const {manifest}=await import('./uv32-uat-loader.mjs');
  await writeFile('dist/docs/UI-OFL.txt',await readFile('docs/UI-OFL.txt'));
  await writeFile('dist/'+manifest.binary,await readFile(manifest.binary));
+ if(!live){
+  for(const file of ['uv32-gps-02e.txt','GPS-LAB-02e-Source.zip'])
+   await writeFile('dist/assets/'+file,await readFile('assets/'+file));
+ }
  for(const file of ['uv32-uat-loader.mjs','uv32-uat-firmware.mjs'])
   await writeFile('dist/'+file,await readFile('scripts/'+file));
  let ui=await readFile('dist/uat-uv32-ui.mjs','utf8');
