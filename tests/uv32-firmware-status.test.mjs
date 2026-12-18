@@ -25,7 +25,7 @@ test('Classic compares numeric versions and never treats an unknown version as a
 
 import {limitsKey,packet} from '../scripts/uv32-ranges.mjs';
 import {classicVersion} from '../scripts/uv32-keys.mjs';
-function cable(parts,keys){
+function cable(parts,keys,identity){
  let enqueue;
  const queries=[],encoder=new TextEncoder(),decoder=new TextDecoder();
  const port={
@@ -35,6 +35,7 @@ function cable(parts,keys){
    const cmd=decoder.decode(bytes);
    queries.push(cmd);
    if(cmd==='?CLASSIC\n')for(const part of parts)enqueue(encoder.encode(part));
+   else if(cmd==='?GL\n' && identity){enqueue(encoder.encode('#GL02 '));enqueue(encoder.encode(identity+'\n'));}
    else if(cmd==='?HR4\n')enqueue(encoder.encode('#HR4 '+packet(Uint8Array.of(2))+'\n'));
    else if(cmd==='?HR3\n')enqueue(encoder.encode('#HR3 '+packet(new Uint8Array(16))+'\n'));
    else if(cmd==='?HR2\n')enqueue(encoder.encode('#HR2 '+packet(keys)+'\n'));
@@ -131,5 +132,18 @@ test('only completed supported USB reads expose Classic keys and scan ranges to 
   assert.deepEqual(r[limitsKey].keys,version==='1.1.74'?null:keys);
   assert.equal(queries.filter(x=>x==='?HR2\n').length,version==='1.1.74'?0:1);
   assert.ok(!queries.some(x=>x.startsWith('?HW')));
+ }
+});
+
+test('Check version distinguishes maintenance from genuine Classic 1.1.97 without entering loader',async()=>{
+ for(const id of ['56a569f1f7a06917391e692dd09bec3e',manifest.maintenance.buildId,'bd344c307010f5ae0589edfe01522906']){
+  const {port,queries}=cable(['#CLASSIC READY 1.1.97\n'],null,id);
+  let displayed;
+  const result=await createClassicReader(v=>{displayed=v;}).inspect(port);
+  const normal=id==='bd344c307010f5ae0589edfe01522906';
+  assert.equal(result,normal?'1.1.97':'maintenance');
+  assert.equal(displayed,normal?'1.1.97':null);
+  assert.deepEqual(queries,['?CLASSIC\n','?GL\n']);
+  assert.ok(!port.readable.locked&&!port.writable.locked);
  }
 });

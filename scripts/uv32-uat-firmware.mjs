@@ -19,7 +19,12 @@ export function classicStatus(installed,offered=manifest.version){
 
 // The cable is already open at the Classic baud rate. Keep this separate from
 // the loader and leave the streams usable for the normal CPS handshake.
-export async function readClassicVersion(port,timeoutMs=550){
+// The maintenance cable greeting uses 1.1.97 for protocol compatibility.
+const maintenanceIds=new Set([
+ '0ad1082d9246e6948f0155790b1e629f','3f818c4908ab433753f89c3967fdd0bc',
+ '56a569f1f7a06917391e692dd09bec3e','bacc80504be5e32a64daa3bf49b6dcc6'
+]);
+export async function readClassicVersion(port,timeoutMs=550,checkMaintenance=false){
  const reader=port.readable.getReader();
  let writer,timer;
  try{
@@ -27,12 +32,22 @@ export async function readClassicVersion(port,timeoutMs=550){
   await writer.write(new TextEncoder().encode('?CLASSIC\n'));
   const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve({done:true}),timeoutMs);});
   const decode=new TextDecoder('utf-8',{fatal:false});
-  let data='';
+  let data='',checkingId=false;
   while(data.length<512){
    const {value,done}=await Promise.race([reader.read(),timeout]);
    if(done)break;
    data+=decode.decode(value);
+   if(checkingId){
+    const id=data.match(/(?:^|\n)#GL02 ([0-9a-f]{32})\r?\n/);
+    if(id)return maintenanceIds.has(id[1])?'maintenance':'1.1.97';
+    continue;
+   }
    const reply=data.match(/(?:^|\n)#CLASSIC READY ([0-9.]+)\r?\n/);
+   if(checkMaintenance && reply?.[1]==='1.1.97'){
+    data='';checkingId=true;
+    await writer.write(new TextEncoder().encode('?GL\n'));
+    continue;
+   }
    if(reply&&versionPattern.test(reply[1]))return reply[1];
    if(data.includes('#CLASSIC ERROR '))break;
   }
@@ -55,9 +70,9 @@ export function createClassicReader(showVersion){
  }
  async function inspect(port){
   reset();
-  const id=generation,found=await readClassicVersion(port);
+  const id=generation,found=await readClassicVersion(port,550,true);
   if(id!==generation)return null;
-  showVersion(found);
+  showVersion(found==='maintenance'?null:found);
   return found;
  }
  async function readImage(port,options={}){
@@ -179,7 +194,7 @@ export function mountClassic(anchor,backup,onChange){
    try{
     port=await navigator.serial.requestPort();await port.open({baudRate:BAUD});opened=true;
     const version=await inspect(port);
-    status.textContent=version?'Installed Classic '+version:'No version received';
+    status.textContent=version==='maintenance'?'Maintenance ready · use Install or resume':version?'Installed Classic '+version:'No version received';
    }catch(e){status.textContent=e.message;}
    finally{
     if(opened)try{await port.close();}catch(e){status.textContent=e.message;}
