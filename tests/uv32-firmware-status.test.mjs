@@ -3,7 +3,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {classicStatus,readClassicVersion,createClassicReader} from '../scripts/uv32-uat-firmware.mjs';
 import {readUv32SerialImage} from '../scripts/uat-uv32-serial.mjs';
-import {manifest} from '../scripts/uv32-uat-loader.mjs';
+import {readFileSync} from 'node:fs';
+const manifest=JSON.parse(readFileSync(new URL('../classic-uat.manifest.json',import.meta.url),'utf8'));
 
 test('Classic compares numeric versions and never treats an unknown version as an update',()=>{
  assert.equal(classicStatus(manifest.version),'current');
@@ -117,15 +118,15 @@ test('A fresh USB version read replaces the last result, and reset invalidates a
 
 test('only completed supported USB reads expose Classic keys and scan ranges to the workspace',async()=>{
  const reader=createClassicReader(()=>{});
- for(const version of ['1.1.74','1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96']){
+ for(const version of ['1.1.74','1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103']){
   const keys=new Uint8Array(23);keys[10]=5;
   const {port,queries}=cable(['#CLASSIC READY '+version+'\n'],keys);
   const r=await reader.readImage(port);
   assert.equal(r[classicVersion],version);
   assert.equal(r[limitsKey].version,version);
   assert.equal(r[limitsKey].data.length,16);
-  assert.equal(r[limitsKey].powerDisplay,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96'].includes(version)?2:null);
-  assert.equal(queries.filter(x=>x==='?HR4\n').length,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96'].includes(version)?1:0);
+  assert.equal(r[limitsKey].powerDisplay,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103'].includes(version)?2:null);
+  assert.equal(queries.filter(x=>x==='?HR4\n').length,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103'].includes(version)?1:0);
   assert.equal(r[limitsKey].port,port);
   assert.deepEqual(r[limitsKey].keys,version==='1.1.74'?null:keys);
   assert.equal(queries.filter(x=>x==='?HR2\n').length,version==='1.1.74'?0:1);

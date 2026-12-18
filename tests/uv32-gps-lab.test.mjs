@@ -5,11 +5,11 @@ import {readFile} from 'node:fs/promises';
 import {mountClassic} from '../scripts/uv32-uat-firmware.mjs';
 import {webcrypto} from 'node:crypto';
 
-test('GPS-LAB in the UAT firmware dialog is opt-in, hash checked and protected during USB writes',async()=>{
+test('Classic UAT validates both files, rejects stale installations and protects USB transfers',async()=>{
  const elements=[];
  function element(){
   const parts=new Map();
-  return {dataset:{},style:{},append(){},after(){},setAttribute(){},focus(){},remove(){},
+  return {dataset:{},style:{},setAttribute(){},addEventListener(){},append(){},after(){},setAttribute(){},focus(){},remove(){},
    showModal(){this.open=true;},close(){this.open=false;},
    querySelector(s){if(!parts.has(s))parts.set(s,element());return parts.get(s);}};
  }
@@ -17,29 +17,35 @@ test('GPS-LAB in the UAT firmware dialog is opt-in, hash checked and protected d
  globalThis.window={addEventListener(){},isSecureContext:true};
  if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:webcrypto});
  Object.defineProperty(globalThis,'navigator',{value:{serial:{requestPort(){assert.fail('USB opened');}}},configurable:true});
- let requests=0,bad=true;
- const original=await readFile(new URL('../assets/uv32-gps-02e.txt',import.meta.url));
- globalThis.fetch=async url=>{
-  if(!url.pathname.endsWith('uv32-gps-02e.txt'))return {ok:false};
-  requests++;
+ const head=JSON.parse(await readFile(new URL('../classic-uat.manifest.json',import.meta.url),'utf8'));
+ const original=await readFile(new URL('../classic-uat.html',import.meta.url));
+ let bad=true, requests=0, offered=structuredClone(head);
+ globalThis.fetch=async (url,opts)=>{
+  assert.equal(opts.cache,'no-store');assert.equal(opts.redirect,'error');requests++;
+  if(url.pathname.endsWith('classic-uat.manifest.json'))return {ok:true,json:async()=>structuredClone(offered)};
+  assert.ok(url.pathname.endsWith('classic-uat.html'));
   return {ok:true,arrayBuffer:async()=>Uint8Array.from(bad?original.subarray(1):original).buffer};
  };
  const {button}=mountClassic(element(),element(),()=>{});
- assert.equal(requests,0);
- button.hidden=false;await button.onclick();
- const dialog=elements[0];
- assert.match(dialog.querySelector('span').textContent,/checksum mismatch/);
- dialog.querySelector('button').onclick();
- bad=false;await button.onclick();
- assert.equal(elements.length,2);
- assert.doesNotMatch(elements[1].innerHTML,/Install by USB/);
- assert.match(elements[1].querySelector('iframe').srcdoc,/Repair 02a/);
- const panel=elements[1],frame=panel.querySelector('iframe');
- assert.equal(frame.srcdoc,original.toString());
+ assert.equal(requests,0);button.hidden=false;button.disabled=false;
+ async function open(){
+  button.onclick();const d=elements.at(-1);
+  for(let i=0;i<200&&/^Checking|^$/.test(d.querySelector('[role=status]').textContent||'');i++)await new Promise(r=>setTimeout(r,5));
+  return d;
+ }
+ const damaged=await open();
+ assert.match(damaged.querySelector('[role=status]').textContent,/files differ/);
+ assert.equal(damaged.querySelector('iframe').srcdoc,undefined);
+ bad=false;offered.channel='LIVE';
+ assert.match((await open()).querySelector('[role=status]').textContent,/has changed/);
+ offered.channel='UAT';
+ const panel=await open(),frame=panel.querySelector('iframe');
+ assert.equal(frame.classicChannel,'UAT');assert.ok(frame.srcdoc===original.toString());
+ assert.equal(await frame.classicReleaseHead(head.buildId),'1.1.103');
+ offered.buildId='0'.repeat(32);
+ await assert.rejects(frame.classicReleaseHead(head.buildId),/has changed/);
  let busy=true;
  frame.contentWindow={HamRxGPSLab:{getState:()=>({busy})}};
- panel.querySelector('button').onclick();
- assert.equal(panel.open,true);
- busy=false;panel.querySelector('button').onclick();
- assert.equal(panel.open,false);
+ panel.querySelector('[data-close]').onclick();assert.equal(panel.open,true);
+ busy=false;panel.querySelector('[data-close]').onclick();assert.equal(panel.open,false);
 });

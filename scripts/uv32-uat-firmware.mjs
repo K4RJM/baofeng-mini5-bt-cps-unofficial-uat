@@ -2,24 +2,10 @@ import {decodeDisplay,hasPowerDisplay} from './uv32-pictures.mjs';
 import {keyCapable,decodeKeys,classicVersion} from './uv32-keys.mjs';
 import {limitsKey,rangeCapable,decode as decodeRanges,exchange as rangeExchange} from './uv32-ranges.mjs';
 // SPDX-License-Identifier: GPL-3.0-or-later
-import {BAUD,manifest,validateFirmware,flashFirmware} from './uv32-uat-loader.mjs';
+const releaseChannel='UAT';
+const basename='classic-'+releaseChannel.toLowerCase();
+const BAUD=115200,manifest={version:'1.1.103'};
 import {readUv32SerialImage} from './uat-uv32-serial.mjs';
-
-const instructions={
- validating:'Checking firmware…',
- opening:'Opening the USB cable…',
- 'looking-for-loader':'Looking for the UV-32. Keep the cable connected.',
- 'waiting-for-power-cycle':'Turn the UV-32 off, wait two seconds, then turn it on normally. Leave the cable connected.',
- 'initializing-loader':'Preparing the radio…',
- flashing:'Writing firmware. Keep the radio on and the cable connected.',
- restarting:'Restarting the radio…',
- 'checking-application':'Waiting for Classic to start. Allow up to two minutes.',
- fonts:'Installing display and menu data. Keep USB connected.',
- artwork:'Checking startup artwork. Keep the cable connected.',
- complete:'Startup confirmed. Closing the port…',
- failed:'Waiting for the port to close…',
- stopped:'Stopping…'
-};
 
 // No persistent version cache. A different UV-32 can use the very same cable.
 const versionPattern=/^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
@@ -112,10 +98,15 @@ export function mountClassic(anchor,backup,onChange){
  anchor.after(button);
  let installed=null;
  function render(){
-  label.textContent='GPS-LAB';version.textContent='02e / Repair';
-  button.dataset.state='unknown';
-  button.title='GPS-LAB firmware and repair';
-  button.setAttribute('aria-label',button.title);
+  const state=classicStatus(installed);
+  const text={unknown:'Check version',available:'Update to',current:'Current',newer:'Newer installed'}[state];
+  const display=state==='newer'?installed:manifest.version;
+  label.textContent=text;
+  version.textContent=state==='unknown'?'':display;
+  button.dataset.state=state;
+  button.setAttribute('aria-label','Firmware Update · '+text+(state==='unknown'?'':' · Classic '+display));
+  button.title=state==='unknown'?'Use Read Cable or check the installed version by USB.':
+   'Last checked on USB: Classic '+installed+'. '+releaseChannel+' offers Classic '+manifest.version+'.';
  }
  function showVersion(value){
   installed=classicStatus(value)==='unknown'?null:value;
@@ -159,30 +150,70 @@ export function mountClassic(anchor,backup,onChange){
  document.head.append(style);
  button.onclick=()=>{
   if(button.hidden||button.disabled||document.getElementById('uv32UatDialog'))return;
-  const panel=document.createElement('dialog');
-  panel.id='uv32UatDialog';
-  panel.setAttribute('aria-label','GPS-LAB firmware and repair');
-  panel.style.cssText='width:min(920px,96vw);max-width:96vw;padding:8px;border:0;background:#102236;color:white';
-  panel.innerHTML='<button type="button">Close</button> <a style="color:#9de5ff" href="assets/GPS-LAB-02e-Source.zip" download>Lab source</a><span role="status"> Checking GPS-LAB…</span><iframe title="GPS-LAB firmware" allow="serial" style="width:100%;height:80dvh;border:0;display:block;margin-top:6px"></iframe>';
-  const frame=panel.querySelector('iframe'),note=panel.querySelector('span');
-  const exit=()=>{
-   if(frame.contentWindow?.HamRxGPSLab?.getState().busy)return;
-   panel.close();panel.remove();button.focus();
-  };
-  panel.querySelector('button').onclick=exit;
-  panel.oncancel=e=>{e.preventDefault();exit();};
-  document.body.append(panel);panel.showModal();
-  return (async()=>{
+  const dialog=document.createElement('dialog');
+  dialog.id='uv32UatDialog';
+  dialog.setAttribute('aria-labelledby','classicTitle');
+  dialog.style.cssText='width:min(960px,96vw);height:min(830px,94vh);padding:0;border:0;border-radius:12px';
+  dialog.innerHTML='<header style="display:flex;align-items:center;gap:12px;padding:10px"><strong id="classicTitle">UV-32 firmware · '+releaseChannel+'</strong><span role="status" style="flex:1"></span><button type="button" data-check>Check version</button><button type="button" data-copy>Save original read</button><button type="button" data-close>Close</button></header><iframe title="Classic installer" style="border:none;width:100%;height:calc(100% - 70px)"></iframe>';
+  const frame=dialog.querySelector('iframe'),status=dialog.querySelector('[role=status]');
+  const check=dialog.querySelector('[data-check]'),copy=dialog.querySelector('[data-copy]');
+  let checking=false;
+  const state=()=>frame.contentWindow?.HamRxGPSLab;
+  const busy=()=>checking||state()?.getState().busy;
+  const warn=e=>{if(busy()){e.preventDefault();e.returnValue='';}};
+  window.addEventListener('beforeunload',warn);
+  dialog.addEventListener('cancel',e=>{if(busy())e.preventDefault();});
+  dialog.addEventListener('close',()=>{
+   window.removeEventListener('beforeunload',warn);
+   const last=state()?.getReport();
+   if(last?.transfers?.length){reset();onChange();if(last.completed)showVersion(manifest.version);}
+   dialog.remove();
+  });
+  dialog.querySelector('[data-close]').onclick=()=>{if(!busy())dialog.close();};
+  copy.disabled=!!backup.disabled;
+  copy.onclick=()=>{if(!busy())backup.click();};
+  check.onclick=async()=>{
+   if(busy()||button.disabled||button.hidden)return;
+   checking=true;check.disabled=true;
+   let port,opened=false;
    try{
-    const response=await fetch(new URL('assets/uv32-gps-02e.txt?v=repair1',import.meta.url),{cache:'no-store'});
-    if(!response.ok)throw Error('GPS-LAB unavailable. Reload UAT.');
-    const data=await response.arrayBuffer();
-    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),n=>n.toString(16).padStart(2,'0')).join('');
-    if(hash!=='a7c1d74bbd02db2343b567f663867f6b90b73435f2fffce7dc3b5cf881b4c8a7')throw Error('GPS-LAB checksum mismatch. Reload UAT.');
-    if(!panel.open)return;
-    frame.srcdoc=new TextDecoder().decode(data);note.textContent='';
-   }catch(error){note.textContent=error.message;}
-  })();
+    port=await navigator.serial.requestPort();await port.open({baudRate:BAUD});opened=true;
+    const version=await inspect(port);
+    status.textContent=version?'Installed Classic '+version:'No version received';
+   }catch(e){status.textContent=e.message;}
+   finally{
+    if(opened)try{await port.close();}catch(e){status.textContent=e.message;}
+    checking=false;check.disabled=false;
+   }
+  };
+  const readHead=async()=>{
+   const r=await fetch(new URL('./'+basename+'.manifest.json',import.meta.url),{cache:'no-store',redirect:'error'});
+   if(!r.ok)throw Error(releaseChannel+' release list is unavailable.');
+   const head=await r.json();
+   if(head.channel!==releaseChannel||head.version!==manifest.version||head.installer?.filename!==basename+'.html'||
+      !/^[0-9a-f]{64}$/.test(head.installer.sha256))throw Error(releaseChannel+' has changed. Refresh the programmer.');
+   return head;
+  };
+  document.body.append(dialog);dialog.showModal();
+  status.textContent='Checking '+releaseChannel+' package…';
+  (async()=>{
+   const head=await readHead();
+   const r=await fetch(new URL('./'+basename+'.html',import.meta.url),{cache:'no-store',redirect:'error'});
+   if(!r.ok)throw Error(releaseChannel+' package unavailable.');
+   const bytes=await r.arrayBuffer();
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+   if(hash!==head.installer.sha256||bytes.byteLength!==head.installer.bytes)throw Error(releaseChannel+' files differ. Refresh the programmer.');
+   if(!dialog.open)return;
+   frame.classicChannel=releaseChannel;
+   frame.classicReleaseHead=async(id)=>{
+    if(!dialog.open||checking||button.disabled||button.hidden||head.buildId!==id)throw Error('The programmer is busy or the selected radio changed.');
+    const fresh=await readHead();
+    if(fresh.buildId!==id||fresh.installer.sha256!==hash)throw Error(releaseChannel+' has changed. Refresh the programmer.');
+    return fresh.version;
+   };
+   frame.srcdoc=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+   status.textContent='Classic '+head.version;
+  })().catch(error=>{status.textContent=error.message;});
  };
  return {button,readImage,reset};
 }

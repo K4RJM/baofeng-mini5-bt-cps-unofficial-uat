@@ -159,7 +159,7 @@ function keySummary(d,report,show){
   section.append(el(d,'p','muted','Hold time '+times[state.keys[9]]+'  ·  Quick Channel '+(quick?(String(quick).padStart(3,'0')+(channel?.name?' · '+channel.name:'')):'Off')));
   if(state.keyDraft)section.append(el(d,'p','muted','Unsaved edits are in Optional settings. This table shows the saved settings.'));
  }else{
-  section.append(el(d,'p','muted',state?.version&&keyCapable(state.version)?'Assignments unavailable. Stop scanning and use Read Cable again.':'Use Read Cable with Classic 1.1.75–1.1.96 to see saved assignments. These are menu shortcuts.'));
+  section.append(el(d,'p','muted',state?.version&&keyCapable(state.version)?'Assignments unavailable. Stop scanning and use Read Cable again.':'Use Read Cable with Classic 1.1.75–1.1.103 to see saved assignments. These are menu shortcuts.'));
  }
  section.append(el(d,'p','','To change a key, use Menu → 5 Program Keys or Optional settings → Programmable Keys → Save keys to radio.'));
  return {section,select:key=>controls.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent.toLowerCase()===key)))};
@@ -272,7 +272,7 @@ function renderGuide(d,target,classic,report){
   reference.append(keyReference(d));
   manualCard.append(el(d,'h3','','Classic shortcuts'),
    el(d,'p','','Menu → 4 → 2 → Baofeng selects the factory picture in external memory. Only Custom 1 and Custom 2 need an upload.'),
-   el(d,'p','','Classic 1.1.96 UAT · On FM and narrow FM, the speaker can soften a noisy ending even if the signal fades in steps. Listen for clipped syllables on weak signals. The transmit Tail setting is unchanged.'),
+   el(d,'p','','Classic 1.1.103 UAT · On FM and narrow FM, the speaker can soften a noisy ending even if the signal fades in steps. Listen for clipped syllables on weak signals. The transmit Tail setting is unchanged.'),
    el(d,'p','','Classic 1.1.95 UAT · The FM speaker automatically fades and mutes on a sudden noisy drop. This does not change the transmit Tail setting. Compare with 1.1.94 for weak signals.'),
    el(d,'p','','Classic 1.1.94 · Dual Watch checks for calls before switching sides. Hide the subchannel to suspend it. On a BK4819, AM opens sooner and levels 2–5 tighten airband squelch below 130 MHz. DX can admit weaker clean signals on a parked AM channel. Speaker Gain and Radio Info work independently of the external menus. Use Menu → 8 → 6 to check the version. Menu → 4 → 3 → 2 → OK selects Low for AM and AM Narrow on BK4819 radios. Choose 1 for Normal. Manual tuning skips blank slots. For experimental reception on 4819 radios, use VFO and enter 029600, 052525 or 927500, then OK. Tuning and scanning stay within the selected test range. Enter a regular VFO frequency, return to memory or restart to leave. These temporary frequencies cannot be saved as channels. Transmit is disabled on them.'),
    el(d,'p','','Classic 1.1.88 · Radio Setup → Receive → Noise Reduction. Choose Off, Soft, Med or Std. Std retains the old On setting. Compare Soft with Off if quiet speech drops out. The controls are experimental on AM and FM.'),

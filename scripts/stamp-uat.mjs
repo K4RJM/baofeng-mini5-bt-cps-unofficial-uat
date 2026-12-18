@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 // Assemble either the UAT diagnostics build or the cable-only UV-32 LIVE build.
 import {readFile,readdir,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
@@ -76,38 +77,20 @@ if(!live){
   const file='docs/manuals/UV32-Classic-'+version+'.pdf';
   await writeFile('dist/'+file,await readFile(file));
  }
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.75_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.75_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.77_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.77_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.78_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.78_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.80_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.80_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.81_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.81_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.76_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.76_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.82_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.82_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.83_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.83_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.84_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.84_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.85_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.85_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.86_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.86_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.87_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.87_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.88_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.88_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.89_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.89_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.90_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.90_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.91_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.91_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.92_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.92_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.93_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.93_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.94_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.94_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.95_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.95_Source.zip'));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.96_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.96_Source.zip'));
- for(const previous of ['Ham-Rx_Classic_1.1.95_UAT.bin','Ham-Rx_Classic_1.1.94_UAT.bin','Ham-Rx_Classic_1.1.93_UAT.bin','Ham-Rx_Classic_1.1.92_UAT.bin','Ham-Rx_Classic_1.1.91_UAT.bin','Ham-Rx_Classic_1.1.90_UAT.bin','Ham-Rx_Classic_1.1.89_UAT.bin','Ham-Rx_Classic_1.1.88_UAT.bin','Ham-Rx_Classic_1.1.87_UAT.bin','Ham-Rx_Classic_1.1.86_UAT.bin','Ham-Rx_Classic_1.1.85_UAT.bin','Ham-Rx_Classic_1.1.84_UAT.bin','Ham-Rx_Classic_1.1.83_UAT.bin','Ham-Rx_Classic_1.1.82_UAT.bin','Ham-Rx_Classic_1.1.81_UAT.bin','Ham-Rx_Classic_1.1.80_UAT.bin','Ham-Rx_Classic_1.1.78_UAT.bin','Ham-Rx_Classic_1.1.77_UAT.bin','Ham-Rx_Classic_1.1.76_UAT.bin','Ham-Rx_Classic_1.1.75_UAT.bin','Ham-Rx_Classic_1.1.74_UAT.bin','assets/Ham-Rx_Classic_1.1.74_Source.zip','Ham-Rx_Classic_1.1.73_UAT.bin','assets/Ham-Rx_Classic_1.1.73_Source.zip'])
-  await writeFile('dist/'+previous,await readFile(previous));
- const {manifest}=await import('./uv32-uat-loader.mjs');
+}
+{
+ // Both programmers use the same recovery checks and only their own package.
+ const release='classic-'+environment.toLowerCase();
+ const head=JSON.parse(await readFile(release+'.manifest.json','utf8'));
+ const installer=await readFile(release+'.html');
+ if(head.channel!==environment||head.version!=='1.1.103'||head.installer?.filename!==release+'.html'||
+    head.installer.bytes!==installer.length||head.installer.sha256!==createHash('sha256').update(installer).digest('hex'))
+  throw Error('Missing or mismatched '+environment+' package.');
  await writeFile('dist/docs/UI-OFL.txt',await readFile('docs/UI-OFL.txt'));
- await writeFile('dist/'+manifest.binary,await readFile(manifest.binary));
- if(!live){
-  for(const file of ['uv32-gps-02e.txt','GPS-LAB-02e-Source.zip'])
-   await writeFile('dist/assets/'+file,await readFile('assets/'+file));
- }
- for(const file of ['uv32-uat-loader.mjs','uv32-uat-firmware.mjs'])
-  await writeFile('dist/'+file,await readFile('scripts/'+file));
+ await writeFile('dist/uv32-uat-firmware.mjs',replaceOnce(await readFile('scripts/uv32-uat-firmware.mjs','utf8'),"const releaseChannel='UAT';","const releaseChannel='"+environment+"';"));
+ await writeFile('dist/'+release+'.html',installer);
+ await writeFile('dist/'+release+'.manifest.json',JSON.stringify(head));
+ await writeFile('dist/assets/Ham-Rx_Classic_1.1.103_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.103_Source.zip'));
  let ui=await readFile('dist/uat-uv32-ui.mjs','utf8');
  ui=replaceOnce(ui,' const stageImage=',` const {button:firmware,readImage:readClassicImage,reset:resetClassic}=mountClassic(cableWrite,backupFile,()=>{
   capture=null;writeDevice=null;refresh();
