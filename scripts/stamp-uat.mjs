@@ -88,7 +88,7 @@ if(!live){
   throw Error('Missing or mismatched '+environment+' package.');
  await writeFile('dist/docs/UI-OFL.txt',await readFile('docs/UI-OFL.txt'));
  await writeFile('dist/uv32-uat-firmware.mjs',replaceOnce(await readFile('scripts/uv32-uat-firmware.mjs','utf8'),"const releaseChannel='UAT';","const releaseChannel='"+environment+"';"));
- await writeFile('dist/'+release+'.html',installer);
+ await writeFile('dist/'+release+'-'+head.installer.sha256+'.json',JSON.stringify(installer.toString('base64')));
  await writeFile('dist/'+release+'.manifest.json',JSON.stringify(head));
  await writeFile('dist/assets/Ham-Rx_Classic_1.1.103_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.103_Source.zip'));
  let ui=await readFile('dist/uat-uv32-ui.mjs','utf8');

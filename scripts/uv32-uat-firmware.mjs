@@ -198,11 +198,15 @@ export function mountClassic(anchor,backup,onChange){
   status.textContent='Checking '+releaseChannel+' package…';
   (async()=>{
    const head=await readHead();
-   const r=await fetch(new URL('./'+basename+'.html',import.meta.url),{cache:'no-store',redirect:'error'});
+   const r=await fetch(new URL('./'+basename+'-'+head.installer.sha256+'.json',import.meta.url),{cache:'no-store',redirect:'error'});
    if(!r.ok)throw Error(releaseChannel+' package unavailable.');
-   const bytes=await r.arrayBuffer();
+   // Transport the exact file as data, preserving line endings and byte count.
+   const encoded=await r.json();
+   if(typeof encoded!=='string'||encoded.length!==4*Math.ceil(head.installer.bytes/3))
+    throw Error(releaseChannel+' files differ. Refresh the programmer.');
+   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-   if(hash!==head.installer.sha256||bytes.byteLength!==head.installer.bytes)throw Error(releaseChannel+' files differ. Refresh the programmer.');
+   if(hash!==head.installer.sha256||bytes.byteLength!==head.installer.bytes)throw Error(releaseChannel+' files differ. Refresh the programmer. Received '+bytes.byteLength+' bytes, checksum '+hash.slice(0,12)+'.');
    if(!dialog.open)return;
    frame.classicChannel=releaseChannel;
    frame.classicReleaseHead=async(id)=>{

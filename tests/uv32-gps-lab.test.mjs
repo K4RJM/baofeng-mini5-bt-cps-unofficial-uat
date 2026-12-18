@@ -23,8 +23,10 @@ test('Classic UAT validates both files, rejects stale installations and protects
  globalThis.fetch=async (url,opts)=>{
   assert.equal(opts.cache,'no-store');assert.equal(opts.redirect,'error');requests++;
   if(url.pathname.endsWith('classic-uat.manifest.json'))return {ok:true,json:async()=>structuredClone(offered)};
-  assert.ok(url.pathname.endsWith('classic-uat.html'));
-  return {ok:true,arrayBuffer:async()=>Uint8Array.from(bad?original.subarray(1):original).buffer};
+  assert.ok(url.pathname.endsWith('classic-uat-'+head.installer.sha256+'.json'));
+  const data=Buffer.from(original);
+  if(bad)data[500]^=1;
+  return {ok:true,json:async()=>data.toString('base64')};
  };
  const {button}=mountClassic(element(),element(),()=>{});
  assert.equal(requests,0);button.hidden=false;button.disabled=false;
