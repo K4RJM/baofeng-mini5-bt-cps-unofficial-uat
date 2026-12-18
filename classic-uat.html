@@ -9,7 +9,7 @@
 <h1>UAT · UV-32 · Ham-Rx Classic 1.1.103</h1>
 <p><a href="assets/Ham-Rx_Classic_1.1.103_Source.zip" download>Firmware source</a></p>
 <p>Keep your backup. Close other radio programs, disconnect Bluetooth, turn the radio on normally and leave PTT released. Keep USB and power connected until verification finishes.</p>
-<p>Install directly from supported Classic 1.1.90–1.1.102 radios or repair this exact release. Earlier GPS lab builds are excluded. Choose a new backup file, then click the same action again to select the cable. A storage conflict can leave the radio in maintenance until resolved.</p>
+<p>Install directly from supported Classic 1.1.90–1.1.102 radios or repair this exact release. Earlier GPS lab builds are excluded. Choose a new backup file, then click the same action again to select the cable. For 1.1.102, graphics are checked in maintenance after backup. A storage conflict can leave the radio in maintenance until resolved.</p>
 <section class="card" aria-label="Installation">
 <div id="status" role="status" aria-live="polite">Checking embedded files…</div>
 <p id="detail">No cable is opened until you choose an installation action.</p>
@@ -1342,7 +1342,12 @@ async function installBundle(port,bundle,{mode='full',signal,onUpdate=()=>{},tim
     throw failure('SOURCE_MISMATCH','Radio version disagrees with its build identity.');
    report.action=releaseAction(report.sourceVersion,target.version,latest);
    if(mode==='repair' && report.action!=='reinstall')throw failure('REPAIR_SOURCE','Repair requires the installed version.');
-   if(!report.initializationFailed && current!==bundle.manifest.maintenance.buildId)await artworkReadback(link,report,update,limits.overlayReply);
+   // 102 can permanently close its shared artwork workspace until reboot.
+   // Its exact GL ID and READY version have already matched. Maintenance
+   // checks every asset after backup, and the target checks them again.
+   const deferArtwork=current==='39f69849c1496f3fe9d59d5619351755' && report.sourceVersion==='1.1.102' && report.backupRequested;
+   if(deferArtwork)report.sourceArtworkDeferred=true;
+   else if(!report.initializationFailed && !bridge)await artworkReadback(link,report,update,limits.overlayReply);
   }
   if(legacyVersion(report.sourceVersion) && !report.backupRequested)
    throw failure('BACKUP_REQUIRED','Direct installation requires a verified external backup.');
@@ -1503,8 +1508,8 @@ async function prepare(mode,interrupted){
   backupMode=mode;
   try{backupHandle=await window.showSaveFilePicker({suggestedName:'UV32-external-'+Date.now()+'.bin'});
       if((await backupHandle.getFile()).size){backupHandle=null;throw Error('Choose a new, empty file.');}
-      $('status').textContent='Backup destination selected. Click the same action again to confirm.';}
-  catch(e){backupHandle=null;$('detail').textContent=e.message;}
+      $('detail').textContent='';$('status').textContent='Backup destination selected. Click the same action again to confirm.';}
+  catch(e){backupHandle=null;$('status').textContent='Backup destination not selected.';$('detail').textContent=e.name==='AbortError'?'Save cancelled. Choose a new file to begin.':e.message;}
   return;
  }
  if(mode!=='fresh'||confirm('Erase ALL user data and select the Ham-Rx startup graphic after the backup and graphics verify? Keep the original firmware package separately.')){
