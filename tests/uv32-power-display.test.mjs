@@ -32,3 +32,42 @@ test('Power Display rejects incomplete, stale, corrupt or unconfirmed writes',as
   assert.equal(local.powerDisplay,0);
  }
 });
+
+import {Reader} from '../read-test/reader.mjs';
+import {readBluetoothDisplay} from '../scripts/uv32-pictures.mjs';
+function fakeDisplay(initial){
+ const radio=new Reader(),calls=[];
+ radio.device={gatt:{connected:true}};
+ radio.char={async writeValueWithoutResponse(bytes){
+  const cmd=new TextDecoder().decode(bytes);calls.push(cmd);
+  let value=cmd==='?CLASSIC\n'?'#CLASSIC READY 1.1.103':response(initial);
+  if(cmd.startsWith('?HW4 ')){
+   const next=initial===0?2:0;
+   assert.equal(cmd,'?HW4 '+packet(Uint8Array.of(initial,next))+'\n');
+   initial=next;value=response(next);
+  }
+  const wire=new TextEncoder().encode(value+'\n');
+  radio.receive(wire.slice(0,8));radio.receive(wire.slice(8));
+ }};
+ return {radio,calls};
+}
+test('Bluetooth switches built-in pictures both ways with verified readback',async()=>{
+ const {radio,calls}=fakeDisplay(0);
+ const state=await readBluetoothDisplay(radio,fn=>fn());
+ for(const next of [2,0]){
+  await state.save(next);assert.equal(state.powerDisplay,next);
+  assert.equal(calls.at(-1),'?HR4\n');
+ }
+ assert.equal(calls.filter(x=>x.startsWith('?HW4 ')).length,2);
+ assert.equal(calls.length,10);
+});
+test('Bluetooth refuses a different connection or stale display before writing',async()=>{
+ for(const change of ['connection','value']){
+  const {radio,calls}=fakeDisplay(2);
+  const state=await readBluetoothDisplay(radio,fn=>fn());
+  if(change==='connection')radio.generation++;else state.powerDisplay=1;
+  await assert.rejects(state.save(0),/Bluetooth/);
+  assert.equal(state.powerDisplay,null);
+  assert.ok(!calls.some(cmd=>cmd.startsWith('?HW')));
+ }
+});

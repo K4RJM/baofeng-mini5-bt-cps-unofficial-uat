@@ -5,6 +5,7 @@ import {createRt950Workspace} from './rt950-workspace.mjs';
 import {installRadioBookmark} from './radio-bookmark.mjs';
 import {readUv32SerialImage,writeUv32SerialImage} from './uat-uv32-serial.mjs?v=20.149';
 import {openUv32Capture} from './uat-uv32-capture.mjs?v=20.70';
+import {bluetoothDisplay,readBluetoothDisplay} from './uv32-pictures.mjs';
 import {createUv32Workspace} from './uat-uv32-workspace.mjs?v=20.149';
 import {withNames,editName,hasNames,verifyNames,stockCopy} from './uv32-names.mjs';
 import {completeUv32BluetoothImage,readUv32ChirpImage,saveUv32ChirpImage,planUv32Import,stageUv32Import,editPendingUv32Channel,removeUv32Channels,uv32ChannelList} from './uv32-files.mjs';
@@ -227,7 +228,13 @@ export function installUv32Reader({radio,run,connect,message,refresh,renderMini5
    const incoming=uv32ChannelCaptureImage(result);
    readBackup=result.chirpExtras?completeUv32BluetoothImage(incoming,result.chirpExtras):null;
    editedImage=incoming;capture={...result,...uv32Preview(editedImage)};preview=capture;importedSettings=null;datTemplate=null;fileOnly=false;datOnly=false;pending=[];undo=[];
-   if(radio.connected&&!result.closeError)writeDevice=radio.device;
+   if(radio.connected&&!result.closeError){
+    writeDevice=radio.device;
+    if(result.chirpExtras&&!controller.signal.aborted){
+     try{capture[bluetoothDisplay]=await readBluetoothDisplay(radio,run);}
+     catch{capture[bluetoothDisplay]=null;}
+    }
+   }
    workspace.reset();note(result.chirpError?'Channels and settings loaded. Incomplete CHIRP read. Use Read Cable for full export. '+result.chirpError:'UV-32 Bluetooth read complete. CHIRP export ready.');
   }catch(error){note(error.message);throw error;}
   finally{controller=null;refresh();}

@@ -93,8 +93,36 @@ export async function saveDisplay(ask,state,next){
   throw Error('Could not confirm Power Display. Use Read Cable again.');
  return next;
 }
+export const bluetoothDisplay=Symbol('Bluetooth Power Display');
+export async function readBluetoothDisplay(radio,run){
+ const link=radio.char,generation=radio.generation;
+ const live=()=>radio.connected && radio.char===link && radio.generation===generation;
+ const check=()=>{if(!live()||radio.rx.length||radio.waiter)throw Error('Bluetooth changed. Read Bluetooth again.');};
+ async function ask(cmd){
+  check();
+  const bytes=new TextEncoder().encode(cmd+'\n');
+  await radio.native('Classic Power Display',()=>link.writeValueWithoutResponse(bytes),radio.deadlines.send);
+  let line='';
+  const end=Date.now()+1500;
+  while(line.length<40 && Date.now()<end && live()){
+   const [b]=await radio.wait(1,Math.max(1,end-Date.now()));
+   if(b===10){check();return line;}
+   if(b<32||b>126)break;
+   line+=String.fromCharCode(b);
+  }
+  throw Error('Invalid Bluetooth display response.');
+ }
+ const version=(await ask('?CLASSIC')).match(/^#CLASSIC READY (1\.1\.\d+)$/)?.[1];
+ if(!hasPowerDisplay(version))return null;
+ const state={version,powerDisplay:decodeDisplay(await ask('?HR4')),live,run,
+  async save(next){
+   try{state.powerDisplay=await saveDisplay(ask,state,next);}
+   catch(e){state.powerDisplay=null;throw Error(e.message.replaceAll('Read Cable','Read Bluetooth'));}
+  }};
+ return state;
+}
 function displaySelector(el,card,state){
- const enabled=hasPowerDisplay(state?.version)&&knownDisplay(state.powerDisplay)&&state.port;
+ const enabled=hasPowerDisplay(state?.version)&&knownDisplay(state.powerDisplay)&&(state.port||state.live?.());
  let selected=enabled?state.powerDisplay:null,writing=false;
  const grid=el('div'),choices=[],bar=el('div'),save=el('button','Save display to radio'),status=el('span');
  grid.setAttribute('role','radiogroup');grid.setAttribute('aria-label','Power Display');
@@ -103,12 +131,12 @@ function displaySelector(el,card,state){
  save.type='button';save.className='primary';status.setAttribute('role','status');
  const refresh=()=>{
   for(const {input,label,id} of choices){
-   input.disabled=!enabled||writing;input.checked=selected===id;
+   input.disabled=!enabled||writing||!knownDisplay(state.powerDisplay);input.checked=selected===id;
    label.style.borderColor=input.checked?'var(--accent,#2587e8)':'var(--line,#8090a0)';
    label.style.background=input.checked?'rgba(45,138,247,.13)':'transparent';
    label.style.cursor=input.disabled?'default':'pointer';
   }
-  save.disabled=!enabled||writing||selected===state.powerDisplay;
+  save.disabled=!enabled||writing||!knownDisplay(state.powerDisplay)||selected===state.powerDisplay;
  };
  for(const [id,hint] of [[0,'Built in'],[2,'Factory image'],[3,'Picture slot 1'],[4,'Picture slot 2'],[1,'Battery reading']]){
   const label=el('label'),input=el('input'),caption=el('span'),note=el('small',hint);
@@ -127,18 +155,22 @@ function displaySelector(el,card,state){
  }
  status.textContent=enabled?'On radio · '+displayNames[selected]:hasPowerDisplay(state?.version)?
   'Power Display unavailable. Return to Home and use Read Cable again.':
-  'To switch here, use Read Cable with Classic 1.1.78 through 1.1.103. On Classic 1.1.75–77, switch on the radio under Menu → 4 → 2.';
- save.onclick=async()=>{
+  'Return to Home and use Read Bluetooth or Read Cable with Classic 1.1.78–103.';
+ const apply=async()=>{
   if(save.disabled||state.busy||!card.isConnected)return;
   writing=state.busy=true;refresh();status.textContent='Checking the radio…';
   try{
+   if(state.save)await state.save(selected);
+   else{
    await state.port.open({baudRate:115200});
    try{state.powerDisplay=await exchange(state.port,ask=>saveDisplay(ask,state,selected));}
    finally{await state.port.close();}
+   }
    status.textContent='Saved and verified · '+displayNames[selected]+'. Restart the radio to see it.';
   }catch(err){status.textContent=err.message;}
   finally{state.busy=writing=false;refresh();}
  };
+ save.onclick=()=>state?.run?state.run(apply):apply();
  refresh();bar.append(save,status);card.append(grid,bar);
 }
 export function mountPictures(d,content,report){
@@ -146,7 +178,7 @@ export function mountPictures(d,content,report){
  const card=el('section');card.className='card';card.style.padding='1rem';
  card.append(el('h3','Power Display'),el('p','Switch pictures without uploading again, or show battery voltage. You can also switch on the radio under Menu → 4 → 2.'));
  const state=report?.[limitsKey];
- displaySelector(el,card,supportsNames(report)?state:null);
+ displaySelector(el,card,supportsNames(report)?state:report?.[bluetoothDisplay]);
  if(!supportsNames(report)){
   content.append(card);return;
  }
