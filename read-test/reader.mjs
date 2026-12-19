@@ -69,12 +69,10 @@ export class Reader {
           if(token!==this.generation)throw e;this.clearCharacteristic();
           const transient=e.name==='NetworkError'||!device.gatt.connected;
           // Cleanup of a failed setup attempt is intentional, not a new link-loss event.
-          device.removeEventListener('gattserverdisconnected',this.disconnected);
-          if(device.gatt.connected)device.gatt.disconnect();
+          if(device.gatt.connected){device.removeEventListener('gattserverdisconnected',this.disconnected);device.gatt.disconnect();device.addEventListener('gattserverdisconnected',this.disconnected);}
           if(!transient||attempt===3)throw e;
           this.log(`${stage} failed: ${e.message}. Retrying connection setup only…`);
           await this.pause(600);check();
-          device.addEventListener('gattserverdisconnected',this.disconnected);
         }
       }
     }catch(e){if(token===this.generation){try{this.disconnect();}catch(cleanup){this.log('Browser disconnect failed: '+cleanup.message);}}throw Error(`${stage}: ${e.message}`);}

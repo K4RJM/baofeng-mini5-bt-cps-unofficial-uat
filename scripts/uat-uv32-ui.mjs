@@ -14,16 +14,35 @@ import {applyUv32Dat,datChannelsForUv32,updateUv32Dat,UV32_DAT_SETTING_OFFSETS} 
 import {UV32_CHANNEL_BYTES} from './uv32-codec.mjs';
 import {uv32ChannelFrequencyError,uv32WorkspaceImage,uv32ChannelCaptureImage,uv32ImageFromHex,uv32ImageToHex,uv32Preview,editUv32Channel,moveUv32Channel,insertUv32Channel,editUv32ZoneName,editUv32Dtmf,editUv32Setting,editUv32ScanLimits,editUv32Vfo,uv32BluetoothFieldChanges,changedUv32Blocks} from './uat-uv32-edit.mjs?v=20.56';
 
-export function bindConnectionControl(control,radio,selectedFamily,clearWriteDevice){
+// The browser may deliver the disconnect from a failed setup after cleanup.
+ // Only suppress it in the disconnected retry pause, never during an active link.
+export async function connectUv32(radio,connect){
+ if(radio.connected||radio.connecting||radio.busy)return connect();
+ const pause=radio.pause,own=Object.hasOwn(radio,'pause');
+ radio.pause=async function(ms){
+  const {device,disconnected,generation}=radio;
+  if(!radio.connecting||!device||device.gatt.connected||!disconnected)return pause.call(radio,ms);
+  device.removeEventListener('gattserverdisconnected',disconnected);
+  try{await pause.call(radio,ms);}
+  finally{
+   if(generation===radio.generation&&device===radio.device&&disconnected===radio.disconnected)
+    device.addEventListener('gattserverdisconnected',disconnected);
+  }
+ };
+ try{return await connect();}
+ finally{if(own)radio.pause=pause;else delete radio.pause;}
+}
+export function bindConnectionControl(control,radio,selectedFamily,clearWriteDevice,start){
  const toggle=control.onclick;
  control.onclick=()=>{
   const family=selectedFamily();
   if(family)return family.connect();
+  if(!radio.connected&&start)return start();
   if(radio.connected)clearWriteDevice();
   return toggle.call(control);
  };
 }
-export function installUv32Reader({radio,run,connect,message,refresh,renderMini5,workspaceStatus,bluetooth,fileTools,createD868Workspace}){
+export function installUv32Reader({radio,run,connect:openLink,message,refresh,renderMini5,workspaceStatus,bluetooth,fileTools,createD868Workspace}){
  const d=document,$=id=>d.getElementById(id),select=$('uatProtocol');
  const read=$('uatUv32Read'),cableRead=$('uatUv32CableRead'),cableWrite=$('uatUv32CableWrite'),view=$('uatUv32View'),save=$('uatUv32Save'),cancel=$('uatUv32Cancel'),importButton=$('uatUv32Import'),importInput=$('uatUv32ImportFile'),output=$('uatProtocolResult');
  const bluetoothControls=[read];
@@ -38,7 +57,9 @@ export function installUv32Reader({radio,run,connect,message,refresh,renderMini5
  if(createD868Workspace)family.set('d868uv',createD868Workspace({run,refresh,message,fileTools}));
  const selectedFamily=()=>family.get(select.value);
  const hasWriteConnection=()=>radio.connected&&writeDevice===radio.device;
- if(bluetooth)bindConnectionControl(disconnectControl,radio,selectedFamily,()=>{writeDevice=null;});
+ const connect=()=>connectUv32(radio,openLink);
+ if(bluetooth)bindConnectionControl(disconnectControl,radio,selectedFamily,()=>{writeDevice=null;},
+  ()=>select.value==='uv32'?run(connect):run(openLink));
  const channelOnly=()=>capture?.kind==='uv32-channel-read-v1'||capture?.kind==='uv32-channel-file';
  const originalImage=()=>uv32WorkspaceImage(capture);
  const capacityMessage=()=>pending.length?'Remove '+pending.length+' channel'+(pending.length===1?'':'s')+' before writing. The UV-32 holds 1,000.':'';

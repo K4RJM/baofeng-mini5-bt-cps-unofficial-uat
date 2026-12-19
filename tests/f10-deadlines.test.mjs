@@ -151,6 +151,7 @@ test('F10 app controls recover after a discovery timeout with no programming com
  }finally{h.radio.disconnect();gatt.close();if(operation)await operation;h.close();}
 });
 
+import {connectUv32} from '../scripts/uat-uv32-ui.mjs';
 test('late cleanup disconnect during service retry does not cancel the next connection',async()=>{
  const h=setup('none'),r=new Reader({deadlines});
  let first=true;
@@ -161,7 +162,7 @@ test('late cleanup disconnect during service retry does not cancel the next conn
  h.device.gatt.disconnect=function(){this.connected=false;};
  r.pause=async()=>h.device.dispatchEvent(new Event('gattserverdisconnected'));
  try{
-  await r.connect();assert.equal(r.connected,true);
+  const prior=r.pause;await connectUv32(r,()=>r.connect());assert.equal(r.connected,true);assert.equal(r.pause,prior);
   assert.equal(h.calls.filter(x=>x==='connect').length,2);
   h.device.gatt.connected=false;h.device.dispatchEvent(new Event('gattserverdisconnected'));
   assert.equal(r.connected,false);assert.equal(r.char,null);
