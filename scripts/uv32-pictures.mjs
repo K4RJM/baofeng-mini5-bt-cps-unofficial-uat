@@ -178,7 +178,22 @@ export function mountPictures(d,content,report){
  const card=el('section');card.className='card';card.style.padding='1rem';
  card.append(el('h3','Power Display'),el('p','Switch pictures without uploading again, or show battery voltage. You can also switch on the radio under Menu → 4 → 2.'));
  const state=report?.[limitsKey];
- displaySelector(el,card,supportsNames(report)?state:report?.[bluetoothDisplay]);
+ const bt=report?.[bluetoothDisplay];
+ if(bt?.load && !supportsNames(report)){
+  const load=el('button','Read Power Display via Bluetooth'),message=el('p');
+  load.type='button';
+  load.onclick=()=>bt.run(async()=>{
+   if(load.disabled||!card.isConnected)return;
+   load.disabled=true;message.textContent='Checking Classic…';
+   try{
+    const value=await bt.load();
+    if(!value)throw Error('Power Display needs Classic 1.1.78–103.');
+    Object.assign(bt,value);delete bt.load;
+    load.remove();message.remove();displaySelector(el,card,bt);
+   }catch(e){message.textContent='Cannot read Power Display. '+e.message;load.disabled=false;}
+  });
+  card.append(load,message);
+ }else displaySelector(el,card,supportsNames(report)?state:bt);
  if(!supportsNames(report)){
   content.append(card);return;
  }

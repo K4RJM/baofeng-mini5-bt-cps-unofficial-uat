@@ -150,3 +150,20 @@ test('F10 app controls recover after a discovery timeout with no programming com
   assert.equal(h.get('open').disabled,false);assert.equal(h.get('connect').disabled,false);assert.equal(h.get('content').inert,false);assert.equal(gatt.calls.includes('send'),false);
  }finally{h.radio.disconnect();gatt.close();if(operation)await operation;h.close();}
 });
+
+test('late cleanup disconnect during service retry does not cancel the next connection',async()=>{
+ const h=setup('none'),r=new Reader({deadlines});
+ let first=true;
+ h.characteristic.startNotifications=async()=>{
+  if(first){first=false;throw Object.assign(Error('transient'),{name:'NetworkError'});}
+  return h.characteristic;
+ };
+ h.device.gatt.disconnect=function(){this.connected=false;};
+ r.pause=async()=>h.device.dispatchEvent(new Event('gattserverdisconnected'));
+ try{
+  await r.connect();assert.equal(r.connected,true);
+  assert.equal(h.calls.filter(x=>x==='connect').length,2);
+  h.device.gatt.connected=false;h.device.dispatchEvent(new Event('gattserverdisconnected'));
+  assert.equal(r.connected,false);assert.equal(r.char,null);
+ }finally{r.disconnect();h.close();}
+});

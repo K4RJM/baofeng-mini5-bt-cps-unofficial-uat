@@ -14,6 +14,15 @@ import {applyUv32Dat,datChannelsForUv32,updateUv32Dat,UV32_DAT_SETTING_OFFSETS} 
 import {UV32_CHANNEL_BYTES} from './uv32-codec.mjs';
 import {uv32ChannelFrequencyError,uv32WorkspaceImage,uv32ChannelCaptureImage,uv32ImageFromHex,uv32ImageToHex,uv32Preview,editUv32Channel,moveUv32Channel,insertUv32Channel,editUv32ZoneName,editUv32Dtmf,editUv32Setting,editUv32ScanLimits,editUv32Vfo,uv32BluetoothFieldChanges,changedUv32Blocks} from './uat-uv32-edit.mjs?v=20.56';
 
+export function bindConnectionControl(control,radio,selectedFamily,clearWriteDevice){
+ const toggle=control.onclick;
+ control.onclick=()=>{
+  const family=selectedFamily();
+  if(family)return family.connect();
+  if(radio.connected)clearWriteDevice();
+  return toggle.call(control);
+ };
+}
 export function installUv32Reader({radio,run,connect,message,refresh,renderMini5,workspaceStatus,bluetooth,fileTools,createD868Workspace}){
  const d=document,$=id=>d.getElementById(id),select=$('uatProtocol');
  const read=$('uatUv32Read'),cableRead=$('uatUv32CableRead'),cableWrite=$('uatUv32CableWrite'),view=$('uatUv32View'),save=$('uatUv32Save'),cancel=$('uatUv32Cancel'),importButton=$('uatUv32Import'),importInput=$('uatUv32ImportFile'),output=$('uatProtocolResult');
@@ -29,15 +38,7 @@ export function installUv32Reader({radio,run,connect,message,refresh,renderMini5
  if(createD868Workspace)family.set('d868uv',createD868Workspace({run,refresh,message,fileTools}));
  const selectedFamily=()=>family.get(select.value);
  const hasWriteConnection=()=>radio.connected&&writeDevice===radio.device;
- if(bluetooth){
-  const defaultDisconnect=disconnectControl.onclick;
-  disconnectControl.onclick=()=>{
-   if(selectedFamily())return selectedFamily().connect();
-   if(!radio.connected)return;
-   writeDevice=null;
-   return defaultDisconnect();
-  };
- }
+ if(bluetooth)bindConnectionControl(disconnectControl,radio,selectedFamily,()=>{writeDevice=null;});
  const channelOnly=()=>capture?.kind==='uv32-channel-read-v1'||capture?.kind==='uv32-channel-file';
  const originalImage=()=>uv32WorkspaceImage(capture);
  const capacityMessage=()=>pending.length?'Remove '+pending.length+' channel'+(pending.length===1?'':'s')+' before writing. The UV-32 holds 1,000.':'';
@@ -231,8 +232,11 @@ export function installUv32Reader({radio,run,connect,message,refresh,renderMini5
    if(radio.connected&&!result.closeError){
     writeDevice=radio.device;
     if(result.chirpExtras&&!controller.signal.aborted){
-     try{capture[bluetoothDisplay]=await readBluetoothDisplay(radio,run);}
-     catch{capture[bluetoothDisplay]=null;}
+     const link=radio.char,generation=radio.generation;
+     capture[bluetoothDisplay]={run,load:async()=>{
+      if(!radio.connected||radio.char!==link||radio.generation!==generation)throw Error('Read Bluetooth again.');
+      return readBluetoothDisplay(radio,run);
+     }};
     }
    }
    workspace.reset();note(result.chirpError?'Channels and settings loaded. Incomplete CHIRP read. Use Read Cable for full export. '+result.chirpError:'UV-32 Bluetooth read complete. CHIRP export ready.');
@@ -403,7 +407,7 @@ function installSidebar(d,gpsWarning){
  // File inputs stay attached for the native picker. All visible actions moved above.
  files.hidden=true;
  aside.classList.add('hamrx-sidebar');
- let cable=false;
+ let cable=false,modelName='';
  function showConnection(){
   const method=cable?'Cable':byId('linkDot').classList.contains('online')?'Bluetooth':'';
   connection.classList.toggle('is-online',!!method);
@@ -411,11 +415,12 @@ function installSidebar(d,gpsWarning){
   byId('connectionHint').textContent=method;
   byId('connectionHint').classList.toggle('bluetooth-method',method==='Bluetooth');
   byId('connectionHint').hidden=!method;
-  byId('connect').hidden=method!=='Bluetooth';
+  byId('connect').hidden=method!=='Bluetooth'&&(cable||modelName!=='uv32');
  }
  window.addEventListener('hamrx-cable-open',()=>{cable=true;showConnection();});
  window.addEventListener('hamrx-cable-close',()=>{cable=false;showConnection();});
  return (model,busy)=>{
+  modelName=model;
   firmware.hidden=model!=='uv32'||!byId('uv32UatFirmware');
   write.hidden=model==='d868uv';
   help.inert=busy;
