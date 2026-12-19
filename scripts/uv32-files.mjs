@@ -1,6 +1,6 @@
 import {UV32_IMAGE_BYTES} from './uat-uv32-image.mjs';
 import {writeUv32ChannelRecord} from './uat-uv32-edit.mjs';
-import {decodeUv32Channels,uv32WireDecode} from './uv32-codec.mjs';
+import {UV32_CHANNEL_BYTES,UV32_BLUETOOTH_IMAGE_BYTES,decodeUv32Channels,uv32WireDecode} from './uv32-codec.mjs';
 const CHIRP_MAGIC=Uint8Array.of(0,255,99,104,105,114,112,238,105,109,103,0,1);
 
 export function readUv32ChirpImage(bytes){
@@ -18,6 +18,14 @@ export function readUv32ChirpImage(bytes){
  return image;
 }
 
+export function completeUv32BluetoothImage(image,extras){
+ if(!(image instanceof Uint8Array)||image.length!==UV32_BLUETOOTH_IMAGE_BYTES||
+    typeof extras!=='string'||!/^[0-9a-f]{1664}$/i.test(extras))throw Error('Incomplete Bluetooth image');
+ const bytes=uv32WireDecode(Uint8Array.from(extras.match(/../g),s=>parseInt(s,16)));
+ const full=new Uint8Array(UV32_IMAGE_BYTES);
+ full.set(image);full.set(bytes.subarray(0,768),UV32_CHANNEL_BYTES);full.set(bytes.subarray(768),UV32_BLUETOOTH_IMAGE_BYTES);
+ return full;
+}
 export function saveUv32ChirpImage(image){
  if(!(image instanceof Uint8Array)||image.length!==UV32_IMAGE_BYTES)throw Error('A complete UV-32 image is required.');
  const metadata=new TextEncoder().encode(btoa(JSON.stringify({vendor:'Baofeng',model:'UV-32',variant:'',rclass:'UV32',hamrx_version:'20.72'})));

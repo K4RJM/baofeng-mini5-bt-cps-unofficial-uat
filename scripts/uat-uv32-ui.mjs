@@ -7,7 +7,7 @@ import {readUv32SerialImage,writeUv32SerialImage} from './uat-uv32-serial.mjs?v=
 import {openUv32Capture} from './uat-uv32-capture.mjs?v=20.70';
 import {createUv32Workspace} from './uat-uv32-workspace.mjs?v=20.149';
 import {withNames,editName,hasNames,verifyNames,stockCopy} from './uv32-names.mjs';
-import {readUv32ChirpImage,saveUv32ChirpImage,planUv32Import,stageUv32Import,editPendingUv32Channel,removeUv32Channels,uv32ChannelList} from './uv32-files.mjs';
+import {completeUv32BluetoothImage,readUv32ChirpImage,saveUv32ChirpImage,planUv32Import,stageUv32Import,editPendingUv32Channel,removeUv32Channels,uv32ChannelList} from './uv32-files.mjs';
 import {readUv32Dat,writeUv32Dat} from './uv32-dat.mjs';
 import {applyUv32Dat,datChannelsForUv32,updateUv32Dat,UV32_DAT_SETTING_OFFSETS} from './uv32-dat-image.mjs';
 import {UV32_CHANNEL_BYTES} from './uv32-codec.mjs';
@@ -207,18 +207,28 @@ export function installUv32Reader({radio,run,connect,message,refresh,renderMini5
   catch(error){note(error.message);refresh();}
  };
  view.onclick=()=>workspace.render();
- save.onclick=()=>{if(!pending.length&&editedImage&&capture?.readout&&!channelOnly()&&!datOnly)exportImage(stockCopy(editedImage),'uv32-edited.img');};
+ const canExport=()=>!pending.length&&editedImage&&capture?.readout&&!datOnly&&(!channelOnly()||
+  (capture.kind==='uv32-channel-read-v1'&&capture.chirpExtras&&readBackup));
+ save.onclick=()=>{
+  if(!canExport())return;
+  try{
+   const image=channelOnly()?completeUv32BluetoothImage(editedImage,capture.chirpExtras):editedImage;
+   exportImage(stockCopy(image),'uv32-edited.img');
+  }catch(e){note(e.message);}
+ };
  cancel.onclick=()=>{controller?.abort();cancel.disabled=true;note('Stopping UV-32 operation after the current request…');};
  if(bluetooth)read.onclick=()=>run(async()=>{
   controller=new AbortController();note('Reading UV-32 channels…');refresh();
   try{
    writeDevice=null;
-   const result=await bluetooth.captureUv32Channels(radio,{connect,includeSettings:true,blockBytes:128,readSendMode:'without-response',signal:controller.signal,stage:note,
+   const result=await bluetooth.captureUv32Channels(radio,{connect,includeSettings:true,includeChirp:true,blockBytes:128,readSendMode:'without-response',signal:controller.signal,stage:note,
     progress:(n,total)=>{const p=$('progress');p.max=total;p.value=n;note(`Reading UV-32 channels · block ${n}/${total}`);}
    });
-   editedImage=uv32ChannelCaptureImage(result);capture={...result,...uv32Preview(editedImage)};preview=capture;importedSettings=null;datTemplate=null;fileOnly=false;datOnly=false;pending=[];undo=[];
+   const incoming=uv32ChannelCaptureImage(result);
+   readBackup=result.chirpExtras?completeUv32BluetoothImage(incoming,result.chirpExtras):null;
+   editedImage=incoming;capture={...result,...uv32Preview(editedImage)};preview=capture;importedSettings=null;datTemplate=null;fileOnly=false;datOnly=false;pending=[];undo=[];
    if(radio.connected&&!result.closeError)writeDevice=radio.device;
-   workspace.reset();note('UV-32 channel read complete.');
+   workspace.reset();note(result.chirpError?'Channels and settings loaded. Incomplete CHIRP read. Use Read Cable for full export. '+result.chirpError:'UV-32 Bluetooth read complete. CHIRP export ready.');
   }catch(error){note(error.message);throw error;}
   finally{controller=null;refresh();}
  });
@@ -320,7 +330,7 @@ export function installUv32Reader({radio,run,connect,message,refresh,renderMini5
   cableRead.disabled=busy||!!radio.connected||!navigator.serial||!window.isSecureContext;
   cableWrite.disabled=busy||!!pending.length||!!radio.connected||!navigator.serial||!window.isSecureContext||!editedImage||!capture?.readout||channelOnly()||datOnly;
   cableWrite.title=capacityMessage()||'Write the current image by cable.';
-  view.disabled=busy||!preview;save.disabled=busy||!!pending.length||!editedImage||!capture?.readout||channelOnly()||datOnly;
+  view.disabled=busy||!preview;save.disabled=busy||!canExport();
   save.title=datOnly?'Open a complete UV-32 CHIRP image or read the radio before exporting a CHIRP image.':'Save a complete UV-32 CHIRP image';
   cancel.hidden=!controller;cancel.disabled=!controller||controller.signal.aborted;
   if(uv){

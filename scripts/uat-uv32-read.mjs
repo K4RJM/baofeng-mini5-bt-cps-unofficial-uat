@@ -119,6 +119,23 @@ export function cachedUv32ConfigBlocks(radio){
 export function rememberUv32ConfigBlocks(radio,blocks){
  configSnapshots.set(radio,{generation:radio.generation,characteristic:radio.char,blocks:new Map(blocks)});
 }
+// Read the discontiguous cable-only gaps as 64-byte requests, never writes.
+export async function readUv32ChirpExtras(radio,signal){
+ const generation=radio.generation,link=radio.char,parts=[];
+ const check=()=>{
+  if(signal?.aborted||!radio.connected||radio.generation!==generation||radio.char!==link||radio.rx.length)
+   throw Error('UV-32 link changed or unexpected data during image read');
+ };
+ for(const address of [...Array.from({length:12},(_,i)=>0x7d00+i*64),0xd000]){
+  await radio.pause(UV32_INTER_BLOCK_MS);check();
+  const cmd=Uint8Array.of(82,address>>8,address&255,64);
+  await radio.native('Reading UV-32 image',()=>link.writeValueWithoutResponse(cmd),radio.deadlines.send);
+  const reply=await radio.wait(68);check();
+  if(reply.length!==68||cmd.some((b,i)=>reply[i]!==b))throw Error('Invalid UV-32 image reply at '+address.toString(16));
+  parts.push(hex(reply.slice(4)));
+ }
+ return parts.join('');
+}
 export async function readUv32ConfigBlocks(radio,addresses,signal){
  const generation=radio.generation,characteristic=radio.char,blocks=new Map();
  const check=()=>{
@@ -161,7 +178,7 @@ export async function finishUv32Session(radio,operation){
  check();
  if(idle!==0||radio.rx.length)throw Error('Unexpected UV-32 status after '+operation);
 }
-export async function captureUv32Channels(radio,{connect=()=>radio.connect(),progress,status,signal,stage=()=>{},readSendMode='with-response',blockBytes=64,includeSettings=false,diagnosticSweep=false,interBlockDelayMs=UV32_INTER_BLOCK_MS}={}){
+export async function captureUv32Channels(radio,{connect=()=>radio.connect(),progress,status,signal,stage=()=>{},readSendMode='with-response',blockBytes=64,includeSettings=false,includeChirp=false,diagnosticSweep=false,interBlockDelayMs=UV32_INTER_BLOCK_MS}={}){
  const report=uv32ReadDiagnostics(radio,{readSendMode,blockBytes,interBlockDelayMs}),started=Date.now();
  const before=report.sessionAtStart;
  const cancelled=()=>{if(signal?.aborted)throw Error('UV-32 channel read cancelled');};
@@ -188,11 +205,18 @@ export async function captureUv32Channels(radio,{connect=()=>radio.connect(),pro
      const blocks=await readUv32ConfigBlocks(radio,UV32_CONFIG_BLOCKS.map(([address])=>address),signal);
      capture.settingsHex=UV32_CONFIG_BLOCKS.map(([address,,size])=>hex(blocks.get(address).subarray(0,size))).join('');
      rememberUv32ConfigBlocks(radio,blocks);
+     if(includeChirp){
+      try{capture.chirpExtras=await readUv32ChirpExtras(radio,signal);}
+      catch(e){
+       if(signal?.aborted)throw e;
+       capture.chirpError=e.message;radio.disconnect();
+      }
+     }
     }
    }catch(error){radio.disconnect();throw error;}
    finally{radio.busy=false;}
    radio.busy=true;
-   try{await finishUv32Session(radio,'read');}
+   try{if(!capture.chirpError)await finishUv32Session(radio,'read');}
    catch(error){
     // All channel blocks have already been validated. Retain them if the link ends.
     capture.closeError=error.message;
