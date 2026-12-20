@@ -21,6 +21,7 @@ export function classicStatus(installed,offered=manifest.version){
 // the loader and leave the streams usable for the normal CPS handshake.
 // The maintenance cable greeting uses 1.1.97 for protocol compatibility.
 const maintenanceIds=new Set([
+ '488a3c6ddf579573fe5db39b3762f45b',
  'd4eaad7a5e54b6fe6da17d5379fa9b66',
  'f6dbfbe3eff2da4331b99f7ad9551310',
  'fb9129ba45feb4e4bf081640dae9a1ae',

@@ -1,10 +1,10 @@
 {
   "version": "1.1.115",
   "binary": "Ham-Rx_Classic_1.1.115.bin",
-  "buildId": "bc718199cf93324b17eb33348d80b801",
+  "buildId": "56a2d87f1a4c35475e0db5cb208d5cca",
   "bytes": 122860,
   "pages": 120,
-  "sha256": "8e25099677511c9d543971ea028b889bd5af271bc177420aa825a9259b176e98",
+  "sha256": "fb086253c4a434ad764ad242f9b42d00d808e76f91f9ab1f90fc16ff81d8e721",
   "applicationStart": 134221824,
   "applicationEndExclusive": 134344704,
   "stackPointer": 536879104,
@@ -14,7 +14,7 @@
   "baseVersion": "1.1.115",
   "channel": "UAT",
   "label": "Classic 1.1.115 UAT",
-  "buildReportSha256": "9265d103498bed6c87cad808accd9f64badb23abd6c612386b527735b7c3c380",
+  "buildReportSha256": "b381d9ec4c02287b68d93e2fef671612895e015487da66c92745381b32e978d6",
   "payloads": {
     "ui": {
       "filename": "HamRx-UI.bin",
@@ -300,7 +300,7 @@
   },
   "hardwareTested": false,
   "softwareVerificationReport": "build-report.json",
-  "moduleManifestSha256": "5bc8be17d8e3b4307d0a53ad0419c41420e2113493d1639c3c27ed1dfcf91151",
+  "moduleManifestSha256": "1d72421d4c7e60b4a20c5043b586253f233b910343af46a7e6d9dc4c921c3a85",
   "segments": [
     {
       "kind": 1,
@@ -349,16 +349,16 @@
   "maintenance": {
     "version": "1.1.115",
     "binary": "gps-maintenance.bin",
-    "buildId": "d4eaad7a5e54b6fe6da17d5379fa9b66",
-    "bytes": 36732,
-    "pages": 36,
-    "sha256": "6ca3c3507e155cdb0d3bcc7899c683a318dc4d21f4a9dc3f0738abbcf7bcf5b2",
+    "buildId": "488a3c6ddf579573fe5db39b3762f45b",
+    "bytes": 37664,
+    "pages": 37,
+    "sha256": "f51555bf43251b1ca624f5a36d27fe770e715b73947cb36741ae7485d9405d72",
     "applicationStart": 134221824,
     "applicationEndExclusive": 134344704,
     "stackPointer": 536879104,
     "resetVector": 134221841,
     "role": "temporary-gps-maintenance",
-    "targetBuildId": "bc718199cf93324b17eb33348d80b801",
+    "targetBuildId": "56a2d87f1a4c35475e0db5cb208d5cca",
     "targetSegments": [
       {
         "kind": 1,
@@ -380,11 +380,11 @@
       }
     ],
     "freshProtocol": "SF-art-v1",
-    "manifestSha256": "5b6d98555872258e05c0bdcfa64640ae632abf90e87361c7e8c8b2f80b2d32fc"
+    "manifestSha256": "e2b5321575f63c54c0da1c9d84ace0e43b9a6b5c83ee8cf57596f59ca941e7ef"
   },
   "installer": {
     "filename": "classic-uat.html",
-    "bytes": 458352,
-    "sha256": "aa58a90c1d94aafcaa109ff25df5bb28212dfb4b8b9b9d998cf0aac3e77c1c33"
+    "bytes": 460292,
+    "sha256": "c075d447af250b5fd2ed4e03b1dc316423ca83a23402109fcdce0888a1be51a0"
   }
 }
