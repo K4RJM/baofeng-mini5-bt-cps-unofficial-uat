@@ -7,10 +7,10 @@
 </style></head><body><main>
 <h1>UV-32 · Classic 1.1.115</h1>
 <p>Use USB with Bluetooth disconnected and PTT released. Leave the cable connected until verification finishes. The firmware and matching modules are included.</p>
-<h2>1. Save your radio programming</h2>
+<h2>1. Back up your programming if available</h2>
 <p>A UV-32 .img saves programming, including channels. It does not contain firmware or a full copy of flash. Compatible Classic settings are kept. <strong>Stock, WaveX or incompatible data may be lost.</strong></p>
 <button type="button" id="downloadRead" hidden>Download original programming</button>
-<p id="backupHint">Use Read Cable and Save original read backup before installing. Already in maintenance? Use your existing backup.</p>
+<p id="backupHint">Use Read Cable and Save original read backup before installing. If the radio is blank or in Maintenance, you can continue without a backup.</p>
 <label><input type="checkbox" id="savedElsewhere"> I checked that my backup is saved on this computer.</label>
 <details><summary>Check an existing UV-32 .img instead</summary><label>Channel backup <input type="file" id="channels" accept=".img"></label></details>
 <section class="card" aria-label="Installation">
@@ -1033,7 +1033,7 @@ async function fixedAsset(link,protocol,key,data,timeout,allowWrite,rawFactory=f
 async function artworkReadback(link,report,update,timeout,bundle,final=false){
  report.phase='checking-artwork';report.artworkBlocks=0;update();
  const repeat=!!report.artworkBeforeReset;
- const canRepair=!!(report.externalBackupSha256||report.channelBackupSha256||report.modelAndBackupConfirmed) && !repeat;
+ const canRepair=!!(report.externalBackupSha256||report.channelBackupSha256||report.modelAndBackupConfirmed||report.withoutBackupConfirmed) && !repeat;
  if(final && !repeat)report.restoredArtwork=[];
  for(let n=0;n<36;n++){
   const key=uiHex(n);
@@ -1234,12 +1234,12 @@ async function prepareDestination(link,bytes,bundle,report,timeout){
  const status=String.fromCharCode(...await link.read(5,Math.max(10000,timeout)));
  if(status==='#UTX\n')throw failure('UTILITY_CONFLICT','Display module installation or verification failed. Keep the radio powered on in maintenance. Save your report and backup. Do not choose Fresh install.',{status});
  if(!fresh && status==='#SVL\n')throw failure('SESSION_LOST','The cable session ended before the settings check. No external write was requested. Save the installation report.',{status});
- if(!fresh && status==='#SVI\n' && report.modelAndBackupConfirmed)report.newSettingsOnBoot=true;
+ if(!fresh && status==='#SVI\n' && (report.modelAndBackupConfirmed||report.withoutBackupConfirmed))report.newSettingsOnBoot=true;
  else if(fresh && status==='#SFC\n')report.damagedClassicData=true;
  else if(status!==(fresh?'#SFY\n':'#SVY\n'))
   throw failure('STORE_INVALID','Saved data could not be validated. Keep the backup. No external change was requested.',{status});
  report.storeVerified=!report.damagedClassicData && !report.newSettingsOnBoot;
- if(!bytes && (report.channelBackupSha256||report.modelAndBackupConfirmed)){
+ if(!bytes && (report.channelBackupSha256||report.modelAndBackupConfirmed||report.withoutBackupConfirmed)){
   link.check();await link.write(ascii('?DM\n'));
   const result=String.fromCharCode(...await link.read(5,timeout));
   if(result==='#DAY\n')report.directCommissioning=true;
@@ -1306,7 +1306,7 @@ function interruptedWrite(r,target){
     Number.isInteger(stage.attemptedBlock) && stage.attemptedBlock>=0 &&
     stage.attemptedBlock<stage.pages && stage.attemptedBlock===r.attemptedBlock;
 }
-async function installBundle(port,bundle,{mode='full',signal,onUpdate=()=>{},timing={},latest=VERSION,interrupted,checkpoint,channelBackup,confirmedUV32=false,backupConfirmed=false,saveBackup,preflightBackup,retryBackup,confirmResume,confirmFresh}={}){
+async function installBundle(port,bundle,{mode='full',signal,onUpdate=()=>{},timing={},latest=VERSION,interrupted,checkpoint,channelBackup,confirmedUV32=false,backupConfirmed=false,withoutBackup=false,saveBackup,preflightBackup,retryBackup,confirmResume,confirmFresh}={}){
  const limits={...DEFAULT_TIMING,overlayReply:10000,backupGap:4,labReply:3000,...timing};
  if(!['full','repair','fresh','recovery'].includes(mode))throw failure('INSTALL_MODE','Unknown installer mode.');
  for(const value of Object.values(limits))if(!Number.isFinite(value)||value<0)throw failure('TIMING','Invalid timing.');
@@ -1333,13 +1333,15 @@ async function installBundle(port,bundle,{mode='full',signal,onUpdate=()=>{},tim
     throw failure('CHANNEL_FILE','Invalid UV-32 channel file.');
    report.channelBackupSha256=await sha256(channelBackup);
   }
-  const conversion=confirmedUV32===true && (mode==='full'||mode==='recovery') && (!!channelBackup || backupConfirmed===true);
+  const bare=mode==='full' && confirmedUV32===true && withoutBackup===true && !channelBackup && !backupConfirmed;
+  const conversion=confirmedUV32===true && (mode==='full'||mode==='recovery') && (!!channelBackup || backupConfirmed===true || bare);
   if(conversion){
    if(target.version!==latest)throw failure('NOT_LATEST','Only the latest Classic release can be installed.');
-   report.modelAndBackupConfirmed=true;
+   report.modelAndBackupConfirmed=!bare;
+   report.withoutBackupConfirmed=bare;
   }
   const preserve=conversion||!!channelBackup;
-  report.backupRequested=preserve || typeof saveBackup==='function';
+  report.backupRequested=(preserve && !bare) || typeof saveBackup==='function';
   if(mode==='recovery' && !interruptedWrite(interrupted,target))
    throw failure('RECOVERY_PROOF','Select the failed transfer report from this same package. Blind recovery is disabled.');
   report.freshRequested=mode==='fresh' || (mode==='recovery' &&
@@ -1375,7 +1377,12 @@ async function installBundle(port,bundle,{mode='full',signal,onUpdate=()=>{},tim
   report.phase='opening';update();await link.open();
   try{report.portInfo=port.getInfo?.()||{};}catch{}
   let current=null;
-  if(mode==='recovery'){
+  if(bare){
+   // A blank radio has no application to answer a version probe. Start
+   // with the loader itself. This also works from running Maintenance.
+   report.sourceVersion=report.sourceBuildId='unidentified';
+   report.action='install';
+  }else if(mode==='recovery'){
    // A responsive radio must always pass through normal version checks.
    try{await confirmBoot(link,report,limits,update);}
    catch(e){if(e.code!=='APPLICATION_UNCONFIRMED')throw e;}
@@ -1444,7 +1451,7 @@ async function installBundle(port,bundle,{mode='full',signal,onUpdate=()=>{},tim
    migrate=states.some(s=>s.state!=='Y');report.resumedFinalApplication=!migrate;
   }
   if(migrate){
-   if(!report.backupRequested)throw failure('BACKUP_REQUIRED','Choose a backup destination before writing firmware.');
+   if(!report.backupRequested && !bare)throw failure('BACKUP_REQUIRED','Choose a backup destination before writing firmware.');
    if(current!==bundle.manifest.maintenance.buildId)
     await flashImage(link,bundle.maintenance,bundle.manifest.maintenance,report,limits,update,'maintenance');
    else{report.resumedMaintenance=true;await confirmLab(link,bundle.manifest.maintenance,report,limits.labReply,'maintenance');}
@@ -1562,7 +1569,7 @@ if(typeof hostFrame?.classicDownloadBackup==='function'){
  });
 }
 const restartHint='Before a new install, turn the UV-32 off for two seconds, then turn it back on. Leave it on the Home screen. Do not open APRS or KISS.';
-const resumeHint='1.1.115 storage fix. Already in maintenance? Keep the radio on and connected. Choose Install or resume. For an interrupted firmware transfer, follow the recovery prompts.';
+const resumeHint='1.1.115 storage fix. Blank radio or bootloader only? Choose Install or resume. Already in maintenance? Keep the radio on and connected. Choose Install or resume. For an interrupted firmware transfer, follow the recovery prompts.';
 $('restartHint').textContent=restartHint;
 $('resumeHint').textContent=resumeHint;
 function setButtons(){
@@ -1612,12 +1619,12 @@ function checkpoint(value){
  if(value)window.localStorage.setItem(savedKey,JSON.stringify(value));
  else window.localStorage.removeItem(savedKey);
 }
-async function start(mode,interrupted,channelBackup){
+async function start(mode,interrupted,channelBackup,withoutBackup=false){
  if(busy||!verified)return;busy=true;setButtons();controller=new AbortController();report=null;
  try{const port=await navigator.serial.requestPort();$('stop').disabled=false;
  if(!parentMatches())throw Error('Reopen the installer from the matching programmer.');
  const latest=await window.frameElement.classicReleaseHead(manifest.buildId);
- report=await Core.installBundle(port,bundle,{mode,latest,interrupted,checkpoint,...(channelBackup?{channelBackup:channelBackup===true?undefined:channelBackup,confirmedUV32:true,backupConfirmed:true,confirmResume:()=>true}:{saveBackup,preflightBackup,retryBackup,confirmResume,confirmFresh}),signal:controller.signal,onUpdate:showReport});if(report.cleanup.complete)$('pending').textContent='Cable released.';}
+ report=await Core.installBundle(port,bundle,{mode,latest,interrupted,checkpoint,...(channelBackup?{channelBackup:channelBackup===true?undefined:channelBackup,confirmedUV32:true,backupConfirmed:!withoutBackup,withoutBackup,confirmResume:()=>true}:{saveBackup,preflightBackup,retryBackup,confirmResume,confirmFresh}),signal:controller.signal,onUpdate:showReport});if(report.cleanup.complete)$('pending').textContent='Cable released.';}
  catch(error){$('status').textContent=error.name==='NotFoundError'?'No cable selected.':'Unable to begin.';$('detail').textContent=String(error.message||error);}
  finally{busy=false;$('stop').disabled=true;setButtons();}
 }
@@ -1625,13 +1632,15 @@ async function prepare(mode,interrupted){
  if(busy)return;
  if(mode==='full'||(mode==='recovery' && !interrupted?.freshRequested && interrupted?.mode!=='fresh')){
   const file=$('channels').files?.[0];
-  if((!file && !$('savedElsewhere').checked) || (file && (!/\.img$/i.test(file.name) || file.size<=33677 || file.size>99213))){
+  const withoutBackup=!file && !$('savedElsewhere').checked && mode==='full';
+  if((!file && !$('savedElsewhere').checked && !withoutBackup) || (file && (!/\.img$/i.test(file.name) || file.size<=33677 || file.size>99213))){
    $('status').textContent='Confirm you saved a codeplug or select your UV-32 .img.';
    $('detail').textContent='No firmware file is needed. No cable has been opened.';return;
   }
   const reminder=mode==='full'?restartHint+'\n'+resumeHint+'\n\n':'';
-  if(!confirm(reminder+'I checked the physical label and connected a Baofeng UV-32. My codeplug is backed up. Install Classic 1.1.115 with its matching modules? Classic replaces its firmware and display files. Incompatible settings, channels or custom images may be lost.'))return;
-  try{await start(mode,interrupted,file?new Uint8Array(await file.arrayBuffer()):true);}
+  const consent=withoutBackup?'Continue without a backup? Any existing programming could be lost.\n\n':'My codeplug is backed up. ';
+  if(!confirm(reminder+consent+'I checked the physical label and connected a Baofeng UV-32. Install Classic 1.1.115 with its matching modules? Classic replaces its firmware and display files. Incompatible settings, channels or custom images may be lost.'))return;
+  try{await start(mode,interrupted,file?new Uint8Array(await file.arrayBuffer()):true,withoutBackup);}
   catch(e){$('detail').textContent=e.message;}
   return;
  }
