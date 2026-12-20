@@ -1,35 +1,35 @@
 {
-  "version": "1.1.113",
-  "binary": "Ham-Rx_Classic_1.1.113.bin",
-  "buildId": "42d11227d56a6368dca6c754a0edde95",
-  "bytes": 122836,
+  "version": "1.1.114",
+  "binary": "Ham-Rx_Classic_1.1.114.bin",
+  "buildId": "5b97f8af619576b117af460d388b3cc5",
+  "bytes": 122324,
   "pages": 120,
-  "sha256": "59fe77a000c58a116fce28d5c178c93ea48e50565e4c54326c50466293e5aff7",
+  "sha256": "e97edb68c4bb330c983fb3c7389430d893b1f82ff793886845caf28616a270e9",
   "applicationStart": 134221824,
   "applicationEndExclusive": 134344704,
   "stackPointer": 536879104,
   "resetVector": 134221841,
   "schema": "ham-rx-classic99-upgrade-v2",
   "project": "Ham-Rx Classic",
-  "baseVersion": "1.1.113",
+  "baseVersion": "1.1.114",
   "channel": "UAT",
-  "label": "Classic 1.1.113 UAT",
-  "buildReportSha256": "d5b39432c92bd6355d3bb65b4b03d22db520ac6daad20c2c01ad30c1d31d3913",
+  "label": "Classic 1.1.114 UAT",
+  "buildReportSha256": "543c7c04ce5d6d8a9661eda94250a46e30a6790287adf183c9a868c0aaf5775b",
   "payloads": {
     "ui": {
       "filename": "HamRx-UI.bin",
       "bytes": 77824,
-      "sha256": "7798dc4de9cab3b38f7746cb40b11630e08f7bf738ef3928ef050a115e12b892"
+      "sha256": "9314fc076e6d28567dad7084aab6fafe1ecb545a27f471b3804e0e19f60025e3"
     },
     "parser": {
       "filename": "gps-parser.bin",
       "bytes": 4096,
-      "sha256": "1cfe42e05889dcf808665d250d4c22eb6263a564d6f9bd6f834a10acb7e30a27"
+      "sha256": "409550fc68920c136ae4e9cc28c0b22ed34107deaca203c60efc4ee6d53fe034"
     },
     "display": {
       "filename": "gps-display.bin",
       "bytes": 4096,
-      "sha256": "545292154ac2b02398ad42cbaa718bce043d178b81003ec608df4b4afa02d882"
+      "sha256": "22bbc98aa9ffea8249ad86f051de66102e28ce6c6dcbf054aa82dfbc7e5fc375"
     },
     "logo": {
       "filename": "logo.bin",
@@ -50,6 +50,16 @@
     "workspaceBytes": 4096
   },
   "upgrade": {
+    "original113": {
+      "version": "1.1.113",
+      "id": "42d11227d56a6368dca6c754a0edde95",
+      "sector_hashes": [
+        "1cfe42e05889dcf808665d250d4c22eb6263a564d6f9bd6f834a10acb7e30a27",
+        "545292154ac2b02398ad42cbaa718bce043d178b81003ec608df4b4afa02d882",
+        "84f06019d8399d90c1ebfb48af0eee803a2c546eeb88e7130f999e0706cb99ff"
+      ],
+      "marked_blake2s": "42fd5728c782fe61d757f227e3f1fa9aab0a0114262dcff38d14bd7e259e13ea"
+    },
     "original112": {
       "version": "1.1.112",
       "id": "3579232c136227dcba80910b8432975a",
@@ -214,11 +224,11 @@
       1007616
     ],
     "journal": {
-      "address": 1028608,
-      "sector_bytes": 3584,
+      "address": 1028864,
+      "sector_bytes": 3328,
       "header_bytes": 128,
       "used_bytes": 134,
-      "magic": "HR113UP1",
+      "magic": "HR114UP1",
       "commit_offset": 127,
       "marker_value": 254,
       "start_offsets": [
@@ -280,7 +290,7 @@
   },
   "hardwareTested": false,
   "softwareVerificationReport": "build-report.json",
-  "moduleManifestSha256": "8263abef3a6a32621de53ad2d8182840682e74c55754421def39f6655b8adb81",
+  "moduleManifestSha256": "c8d89c4855d9339d8effe0a65553dcbeb4f9c7aa88ef75260acae731a1c1ccb9",
   "segments": [
     {
       "kind": 1,
@@ -289,9 +299,9 @@
       "file": "gps-parser.bin",
       "bytes": 3964,
       "padded_bytes": 4096,
-      "sha256": "1cfe42e05889dcf808665d250d4c22eb6263a564d6f9bd6f834a10acb7e30a27",
-      "module_sha256": "3c7001ca69e3636dd4ebc9b711b6464dcc9767b2ca469d5b7472b22943e5bdf3",
-      "blake2s256": "bf68932beaea8cd161f32fbd755124f473df7a8613fdee197775d967d1b8a86c",
+      "sha256": "409550fc68920c136ae4e9cc28c0b22ed34107deaca203c60efc4ee6d53fe034",
+      "module_sha256": "0da0b5bf2cfe9e57c460da2f1863779fabeec230d76cb3263692bfb43859e84c",
+      "blake2s256": "995382c1d448dfda4c674e9f1a5a7b045533548c411a3790c57e7b0a7d30553e",
       "primary_address": 983040,
       "recovery_address": 999424,
       "load_address": 536887296
@@ -303,9 +313,9 @@
       "file": "gps-display.bin",
       "bytes": 3876,
       "padded_bytes": 4096,
-      "sha256": "545292154ac2b02398ad42cbaa718bce043d178b81003ec608df4b4afa02d882",
-      "module_sha256": "9b1904312d6711bbad655173a9c2cf348200c1ae68f19b9f3d7e74f39c53f228",
-      "blake2s256": "0116045960257973c0be76af5d9c85e65fda54a662636a01d4836566d94bcbe7",
+      "sha256": "22bbc98aa9ffea8249ad86f051de66102e28ce6c6dcbf054aa82dfbc7e5fc375",
+      "module_sha256": "2805af09ee3ddac90f14e6b1413c6c76a08dbf0a60852c6fb2742083aee9c783",
+      "blake2s256": "cc899798d136957434977a73c079d931fc8c07a1275fb2b6efbd2918318838be",
       "primary_address": 987136,
       "recovery_address": 1011712,
       "load_address": 536887296
@@ -317,9 +327,9 @@
       "file": "menu.bin",
       "bytes": 3184,
       "padded_bytes": 4096,
-      "sha256": "84f06019d8399d90c1ebfb48af0eee803a2c546eeb88e7130f999e0706cb99ff",
-      "module_sha256": "ddb14e758a826bf295be1ee0814ce9636ecba666b523c6858b65dedec53efa8f",
-      "blake2s256": "db2971628a78be9cc034209055738e2f610dcb0e24c8d986e186df91ebdf70f8",
+      "sha256": "96798b20a0e33d049e3ac6a5619ba7aed0454f140ca6f614aaf19ff9793e90d5",
+      "module_sha256": "02114d1f27f6597314b2362a58cc2f07cf411cccc8b70e5a2d1c8c29f7e2e20e",
+      "blake2s256": "01bffab59cdabfb8013f2c40b9ecf3d079fd26cf635cd8fd33c6b94280641e21",
       "primary_address": 995328,
       "recovery_address": 1007616,
       "load_address": 536887296
@@ -327,44 +337,44 @@
   ],
   "moduleBindingVerified": true,
   "maintenance": {
-    "version": "1.1.113",
+    "version": "1.1.114",
     "binary": "gps-maintenance.bin",
-    "buildId": "fb9129ba45feb4e4bf081640dae9a1ae",
-    "bytes": 32072,
-    "pages": 32,
-    "sha256": "6c9726763fff19eb333862d0793afa09ac6c2941df11c2eb3d8fe4831a92bbf4",
+    "buildId": "f6dbfbe3eff2da4331b99f7ad9551310",
+    "bytes": 36476,
+    "pages": 36,
+    "sha256": "ebf773bfaab5e263eb3f0d8983cb8ce4ab58a2e07400f5e1ebc20b4f65384920",
     "applicationStart": 134221824,
     "applicationEndExclusive": 134344704,
     "stackPointer": 536879104,
     "resetVector": 134221841,
     "role": "temporary-gps-maintenance",
-    "targetBuildId": "42d11227d56a6368dca6c754a0edde95",
+    "targetBuildId": "5b97f8af619576b117af460d388b3cc5",
     "targetSegments": [
       {
         "kind": 1,
         "bytes": 3964,
-        "blake2s256": "bf68932beaea8cd161f32fbd755124f473df7a8613fdee197775d967d1b8a86c",
-        "sha256": "1cfe42e05889dcf808665d250d4c22eb6263a564d6f9bd6f834a10acb7e30a27"
+        "blake2s256": "995382c1d448dfda4c674e9f1a5a7b045533548c411a3790c57e7b0a7d30553e",
+        "sha256": "409550fc68920c136ae4e9cc28c0b22ed34107deaca203c60efc4ee6d53fe034"
       },
       {
         "kind": 2,
         "bytes": 3876,
-        "blake2s256": "0116045960257973c0be76af5d9c85e65fda54a662636a01d4836566d94bcbe7",
-        "sha256": "545292154ac2b02398ad42cbaa718bce043d178b81003ec608df4b4afa02d882"
+        "blake2s256": "cc899798d136957434977a73c079d931fc8c07a1275fb2b6efbd2918318838be",
+        "sha256": "22bbc98aa9ffea8249ad86f051de66102e28ce6c6dcbf054aa82dfbc7e5fc375"
       },
       {
         "kind": 3,
         "bytes": 3184,
-        "blake2s256": "db2971628a78be9cc034209055738e2f610dcb0e24c8d986e186df91ebdf70f8",
-        "sha256": "84f06019d8399d90c1ebfb48af0eee803a2c546eeb88e7130f999e0706cb99ff"
+        "blake2s256": "01bffab59cdabfb8013f2c40b9ecf3d079fd26cf635cd8fd33c6b94280641e21",
+        "sha256": "96798b20a0e33d049e3ac6a5619ba7aed0454f140ca6f614aaf19ff9793e90d5"
       }
     ],
     "freshProtocol": "SF-art-v1",
-    "manifestSha256": "4b364dcc77a7d2ef105d7f25c66c5d6eb4855b8030c1b49f414d13ab680a5721"
+    "manifestSha256": "bd998e328ef82120f8a60011ee0fb6c4064346a0d36bbac841ee87af686445fb"
   },
   "installer": {
     "filename": "classic-uat.html",
-    "bytes": 450441,
-    "sha256": "1c6d14287967a05c78c76fcd442629ef0f2de145bd6bea9caf37ec42a460ca28"
+    "bytes": 456814,
+    "sha256": "5e414e321a83e53eaa70d6e69b67c12f6915f501b40626b7414e91a744782850"
   }
 }
