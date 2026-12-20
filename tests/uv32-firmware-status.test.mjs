@@ -119,15 +119,15 @@ test('A fresh USB version read replaces the last result, and reset invalidates a
 
 test('only completed supported USB reads expose Classic keys and scan ranges to the workspace',async()=>{
  const reader=createClassicReader(()=>{});
- for(const version of ['1.1.74','1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103','1.1.104','1.1.105','1.1.106','1.1.107']){
+ for(const version of ['1.1.74','1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103','1.1.104','1.1.105','1.1.106','1.1.107','1.1.108']){
   const keys=new Uint8Array(23);keys[10]=5;
   const {port,queries}=cable(['#CLASSIC READY '+version+'\n'],keys);
   const r=await reader.readImage(port);
   assert.equal(r[classicVersion],version);
   assert.equal(r[limitsKey].version,version);
   assert.equal(r[limitsKey].data.length,16);
-  assert.equal(r[limitsKey].powerDisplay,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103','1.1.104','1.1.105','1.1.106','1.1.107'].includes(version)?2:null);
-  assert.equal(queries.filter(x=>x==='?HR4\n').length,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103','1.1.104','1.1.105','1.1.106','1.1.107'].includes(version)?1:0);
+  assert.equal(r[limitsKey].powerDisplay,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103','1.1.104','1.1.105','1.1.106','1.1.107','1.1.108'].includes(version)?2:null);
+  assert.equal(queries.filter(x=>x==='?HR4\n').length,['1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103','1.1.104','1.1.105','1.1.106','1.1.107','1.1.108'].includes(version)?1:0);
   assert.equal(r[limitsKey].port,port);
   assert.deepEqual(r[limitsKey].keys,version==='1.1.74'?null:keys);
   assert.equal(queries.filter(x=>x==='?HR2\n').length,version==='1.1.74'?0:1);
@@ -136,7 +136,7 @@ test('only completed supported USB reads expose Classic keys and scan ranges to 
 });
 
 test('Check version distinguishes maintenance from genuine Classic 1.1.97 without entering loader',async()=>{
- for(const id of ['56a569f1f7a06917391e692dd09bec3e','c546a528314c211f88a12414faa2c691',manifest.maintenance.buildId,'bd344c307010f5ae0589edfe01522906']){
+ for(const id of ['56a569f1f7a06917391e692dd09bec3e','c546a528314c211f88a12414faa2c691','9c98fb7c1ae8d3839cab387f91e70848',manifest.maintenance.buildId,'bd344c307010f5ae0589edfe01522906']){
   const {port,queries}=cable(['#CLASSIC READY 1.1.97\n'],null,id);
   let displayed;
   const result=await createClassicReader(v=>{displayed=v;}).inspect(port);
