@@ -108,7 +108,7 @@ export function installUv32Reader({radio,run,connect:openLink,message,refresh,re
  const blockedBluetoothWrite=()=>{
   if(pending.length)return capacityMessage();
   if(!navigator.bluetooth||!window.isSecureContext)return 'Use a browser with Web Bluetooth.';
-  if(radio.connected&&!hasWriteConnection())return 'Disconnect the other radio first.';
+  if(radio.connected&&writeDevice&&!hasWriteConnection())return 'Disconnect the other radio first.';
   if(!(channelOnly()||capture?.readout)||!editedImage)return 'Open a UV-32 file or read the radio before writing.';
   try{uv32BluetoothFieldChanges(originalImage(),editedImage);}catch(error){return error.message;}
   return '';
@@ -215,6 +215,7 @@ export function installUv32Reader({radio,run,connect:openLink,message,refresh,re
      const decoded=uv32Preview(next);capture={...decoded,wireHex:uv32ImageToHex(next)};editedImage=next;preview=capture;fileOnly=true;datOnly=!!template;pending=[];undo=[];
      workspace.reset();refresh();
     }
+    readBackup=null;writeDevice=null;
     importedSettings=template?datSettings:imageSettings;
     datTemplate=template;
     refresh();
@@ -224,6 +225,7 @@ export function installUv32Reader({radio,run,connect:openLink,message,refresh,re
    if(file.size>250000)throw Error('UV-32 capture is larger than expected');const loaded=openUv32Capture(await file.text());
    if(select.value!=='uv32')return;
    if(editedImage&&!window.confirm('Replace the UV-32 workspace with this capture?'))return;
+   readBackup=null;datTemplate=null;writeDevice=null;
    capture=loaded.sourceWireHex?openUv32Capture({...loaded,wireHex:loaded.sourceWireHex}):loaded;
    editedImage=uv32ImageFromHex(loaded.wireHex);importedSettings=imageSettings;fileOnly=false;datOnly=false;pending=[];undo=[];preview=loaded;workspace.reset();note('Opened full UV-32 cable capture: '+loaded.preview.channels.length+' populated channels');refresh();
   }
@@ -270,7 +272,7 @@ export function installUv32Reader({radio,run,connect:openLink,message,refresh,re
   controller=new AbortController();note('Choose the UV-32 programming cable…');refresh();
   try{const port=await navigator.serial.requestPort();note('Reading UV-32 through the cable…');
    capture=await readUv32SerialImage(port,{signal:controller.signal,progress:(n,total)=>{const p=$('progress');p.max=total;p.value=n;note(`UV-32 cable: block ${n}/${total} · read only`);}});
-   editedImage=uv32ImageFromHex(capture.wireHex);readBackup=editedImage.slice();importedSettings=null;fileOnly=false;datOnly=false;pending=[];undo=[];preview=capture;workspace.reset();note('UV-32 cable read complete: '+capture.preview.channels.length+' populated channels');
+   editedImage=uv32ImageFromHex(capture.wireHex);readBackup=editedImage.slice();datTemplate=null;writeDevice=null;importedSettings=null;fileOnly=false;datOnly=false;pending=[];undo=[];preview=capture;workspace.reset();note('UV-32 cable read complete: '+capture.preview.channels.length+' populated channels');
   }catch(error){output.textContent=error.message;throw error;}
   finally{controller=null;refresh();}
  });
@@ -281,8 +283,12 @@ export function installUv32Reader({radio,run,connect:openLink,message,refresh,re
    if(!radio.connected){
     await connect();
     if(!radio.connected||!radio.device)throw Error('Bluetooth connection failed.');
-    writeDevice=radio.device;
-    if(!window.confirm('Write the current workspace to '+(radio.device.name||'the selected UV-32')+' over Bluetooth?'))return;
+   }
+   if(!hasWriteConnection()){
+    const device=radio.device,generation=radio.generation;
+    if(!device||!window.confirm('Write the current workspace to '+(radio.device.name||'the selected UV-32')+' over Bluetooth?'))return;
+    if(radio.device!==device || radio.generation!==generation || !radio.connected)throw Error('Connection changed before confirmation.');
+    writeDevice=device;
    }
    if(!hasWriteConnection())throw Error('Bluetooth connection changed. Select Write Bluetooth again.');
    const baseline=capture,staged=editedImage;

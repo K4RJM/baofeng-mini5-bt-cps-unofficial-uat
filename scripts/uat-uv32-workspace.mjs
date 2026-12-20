@@ -124,7 +124,9 @@ export function createUv32Workspace({document:d,select,getCapture,onEdit,onUndo,
    const classic=mountKeys(d,content,capture);
    if(classic)mountPictures(d,content,capture);
    const card=box('Radio Function');card.append(radioFunction(readout.functionFields,classic));
-   content.append(card);if(!classic)mountPictures(d,content,capture);
+   content.append(card);if(!classic)mountPictures(d,content,capture,()=>{
+    card.querySelector('[aria-label="Power On Dis Type"]')?.closest('.uv32-cps-field')?.remove();
+   });
   }else if(section==='VFO A / B'){
    const wrap=el('div','uv32-vfo-grid');for(const [name,fields] of [['VFO A',readout.vfoA],['VFO B',readout.vfoB]]){const card=box(name),side=name.slice(-1);for(const [key,value] of fields){if(key==='Step code' && steps[value]){card.append(field('Step',steps[value],v=>onEdit('vfo',{side,field:key,value:steps.indexOf(v)}),steps));continue;}if(key==='Offset bytes'){const bytes=String(value).split(' ').map(x=>parseInt(x,16));const offset=bytes.every(x=>x>=0&&x<=9)?(Number(bytes.join(''))/1000).toFixed(3):value;card.append(field('Offset MHz',offset,v=>onEdit('vfo',{side,field:'Offset MHz',value:v})));continue;}if(['Frequency MHz','RX tone code','TX tone code','Busy Lock','Power code','Bandwidth','FHSS','Signalling code','Offset direction code','Step code','SQ Mode code'].includes(key)){const shown=key==='Power code'?['High','Low','Medium'][value]??value:value;const options=key==='Busy Lock'||key==='FHSS'?['Off','On']:key==='Bandwidth'?['Wide','Narrow']:key==='Power code'?['High','Low','Medium']:null;card.append(field(key,shown,v=>onEdit('vfo',{side,field:key,value:v}),options));}else card.append(pairs([[key,value]]));}wrap.append(card);}mountRanges(d,wrap,capture);content.append(wrap);
    const limits=box('Shared scan limits · whole MHz');

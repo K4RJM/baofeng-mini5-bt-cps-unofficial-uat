@@ -71,3 +71,49 @@ test('Bluetooth refuses a different connection or stale display before writing',
   assert.ok(!calls.some(cmd=>cmd.startsWith('?HW')));
  }
 });
+
+import {mountPictures,bluetoothDisplay} from '../scripts/uv32-pictures.mjs';
+test('Mounted Power Display follows both saves and requires a new read after an uncertain result',async()=>{
+ const {radio,calls}=fakeDisplay(0);
+ const run=fn=>fn(),bt={run,load:()=>readBluetoothDisplay(radio,run)};
+ const nodes=[],d={createElement:tag=>{
+  const el={tag,style:{},children:[],isConnected:true,setAttribute(){},append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;}};
+  nodes.push(el);return el;
+ }};
+ let confirmed=0;
+ mountPictures(d,{append(){}},{[bluetoothDisplay]:bt},()=>confirmed++);
+ const read=nodes.find(n=>n.textContent==='Read Power Display via Bluetooth');
+ await read.onclick();assert.equal(confirmed,1);
+ const save=nodes.find(n=>n.textContent==='Save display to radio');
+ const choose=value=>{const input=nodes.find(n=>n.type==='radio'&&n.value===String(value));input.checked=true;input.onchange();};
+ for(const n of [2,0]){
+  choose(n);assert.equal(save.disabled,false);await save.onclick();
+  assert.equal(bt.current.powerDisplay,n);assert.equal(save.disabled,true);
+ }
+ bt.current.powerDisplay=2;choose(1);await save.onclick();
+ assert.equal(save.disabled,true);assert.equal(read.hidden,false);
+ await read.onclick();assert.equal(bt.current.powerDisplay,0);
+ assert.equal(calls.filter(s=>s.startsWith('?HW4')).length,2);
+});
+test('Display prepares the bridge and retries only an empty read, never a write',async()=>{
+ const {radio}=fakeDisplay(0),link=radio.char,send=link.writeValueWithoutResponse;
+ let setups=0,reads=0,writes=0,timeout=false;
+ radio.pause=async ms=>assert.equal(ms,1020);
+ link.service={getCharacteristics:async()=>[{service:link.service,uuid:'0000ff31-0000-1000-8000-00805f9b34fb',
+  properties:{write:true},async writeValueWithResponse(challenge){
+   setups++;const reply=new Uint8Array(20).fill(33);
+   for(let i=5;i<20;i++)reply[i]=challenge.slice(0,i+1).reduce((a,b)=>a+b,0)%(challenge[24-i]+i-4);
+   radio.receive(reply);
+  }}]};
+ link.writeValueWithoutResponse=async bytes=>{
+  const cmd=new TextDecoder().decode(bytes);
+  if(cmd.startsWith('?HW4')){writes++;timeout=true;return;}
+  if(cmd.startsWith('?CLASSIC') && ++reads===1){timeout=true;return;}
+  await send(bytes);
+ };
+ const wait=radio.wait.bind(radio);
+ radio.wait=async(...args)=>{if(timeout){timeout=false;throw Error('Timeout: received 0');}return wait(...args);};
+ const state=await readBluetoothDisplay(radio,fn=>fn());
+ assert.equal(setups,2);assert.equal(reads,2);
+ await assert.rejects(state.save(2),/HW4.*Timeout/);assert.equal(writes,1);assert.equal(state.powerDisplay,null);
+});

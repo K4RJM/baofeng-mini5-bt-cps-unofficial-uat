@@ -125,21 +125,7 @@ export async function identifyProfile(radio,key,{sendMode='auto',writeSession=fa
   transport.sendMethod=selectSendMethod(characteristic.properties,sendMode);
   if(key==='uv32'){
    stage='Bluetooth bridge verification (FF31)';
-   const bridge=characteristics.find(c=>c.uuid.toLowerCase()===BRIDGE_UUID);
-   if(!bridge||bridge.service!==characteristic.service||!bridge.properties?.write||typeof bridge.writeValueWithResponse!=='function')throw Error('FF31 Bluetooth setup is unavailable on this connection; save the handshake report');
-   check();if(radio.rx.length)throw Error('Unexpected response before Bluetooth setup');
-   const challenge=bridgeChallenge();
-   transport.bridge={characteristicUuid:bridge.uuid,sendMethod:'writeValueWithResponse',requestHex:hex(challenge),expectedBytes:20,sentAtMs:elapsed(),verified:false};
-   await radio.native('Preparing Bluetooth bridge',()=>bridge.writeValueWithResponse(challenge),radio.deadlines.send);check();
-   transport.bridge.sendResolvedAtMs=elapsed();
-   const response=await radio.wait(20);check();transport.bridge.responseHex=hex(response);
-   const variant=bridgeResponseVariant(challenge,response);
-   if(!variant)throw Error('Bluetooth bridge verification did not match this request');
-   if(radio.rx.length)throw Error('Unexpected trailing Bluetooth setup data');
-   transport.bridge.verified=true;transport.bridge.variant=variant;transport.bridge.completedAtMs=elapsed();
-   // Captured app schedules 20 ms after verification, then 1 s before MAGIC.
-   await radio.pause(1020);check();
-   if(radio.rx.length)throw Error('Unexpected response after Bluetooth setup');
+   await prepareUv32Bridge(radio,characteristic,characteristics,check,transport,elapsed);
   }
   if((await request(MAGIC,1,'Opening command (PROGRAMCOLORPROU)'))[0]!==6)throw Error('Identification not acknowledged');
   const config=await request(Uint8Array.of(0x46),16,'Frequency-range query (F)');
@@ -187,4 +173,22 @@ export function installProtocolTools({radio,run,connect,message}){
  });
  download.onclick=()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify({build:document.querySelector('.build-badge')?.textContent,...report},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='ham-rx-'+report.profile+'-handshake.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  return {sync(busy){sendMode.disabled=busy;select.disabled=busy;button.disabled=busy||!navigator.bluetooth||!window.isSecureContext;download.disabled=busy||!report;}};
+}
+
+export async function prepareUv32Bridge(radio,characteristic,characteristics,check,transport={},elapsed=()=>0){
+   const bridge=characteristics.find(c=>c.uuid.toLowerCase()===BRIDGE_UUID);
+   if(!bridge||bridge.service!==characteristic.service||!bridge.properties?.write||typeof bridge.writeValueWithResponse!=='function')throw Error('FF31 Bluetooth setup is unavailable on this connection; save the handshake report');
+   check();if(radio.rx.length)throw Error('Unexpected response before Bluetooth setup');
+   const challenge=bridgeChallenge();
+   transport.bridge={characteristicUuid:bridge.uuid,sendMethod:'writeValueWithResponse',requestHex:hex(challenge),expectedBytes:20,sentAtMs:elapsed(),verified:false};
+   await radio.native('Preparing Bluetooth bridge',()=>bridge.writeValueWithResponse(challenge),radio.deadlines.send);check();
+   transport.bridge.sendResolvedAtMs=elapsed();
+   const response=await radio.wait(20);check();transport.bridge.responseHex=hex(response);
+   const variant=bridgeResponseVariant(challenge,response);
+   if(!variant)throw Error('Bluetooth bridge verification did not match this request');
+   if(radio.rx.length)throw Error('Unexpected trailing Bluetooth setup data');
+   transport.bridge.verified=true;transport.bridge.variant=variant;transport.bridge.completedAtMs=elapsed();
+   // Captured app schedules 20 ms after verification, then 1 s before MAGIC.
+   await radio.pause(1020);check();
+   if(radio.rx.length)throw Error('Unexpected response after Bluetooth setup');
 }

@@ -1,6 +1,6 @@
 // UV32PRO Bluetooth writes use the frame and chunk sizes observed in OLA.
 import {identifyProfile,consumeUv32ReadSession} from './uat-protocols.mjs?v=20.46';
-import {finishUv32Session,cachedUv32ConfigBlocks,readUv32ConfigBlocks,rememberUv32ConfigBlocks} from './uat-uv32-read.mjs';
+import {finishUv32Session,readUv32ConfigBlocks,rememberUv32ConfigBlocks} from './uat-uv32-read.mjs';
 import {uv32BluetoothFieldChanges,uv32WorkspaceImage} from './uat-uv32-edit.mjs';
 import {openUv32Capture} from './uat-uv32-capture.mjs';
 import {UV32_RECORD_BYTES,UV32_CHANNEL_BYTES,uv32WireDecode} from './uv32-codec.mjs';
@@ -30,19 +30,20 @@ export async function writeUv32Bluetooth(radio,baseline,editedImage,{
  const checkCancelled=()=>{if(signal?.aborted)throw Error('Bluetooth write cancelled');};
  try{
   checkCancelled();
-  const saved=new Map(cachedUv32ConfigBlocks(radio));
-  const missing=addresses.filter(a=>!saved.has(a));
-  if(missing.length){
+  // Re-read every block we will touch. The radio can change it after capture.
+  const saved=new Map(),generationAtStart=radio.generation;
+  if(addresses.length){
    stage('Getting the current bytes around the edited fields…');
-   await identifyProfile(radio,'uv32',{sendMode:'with-response'});
+   const fresh=await identifyProfile(radio,'uv32',{sendMode:'with-response'});
+   if(baseline.handshake?.id&&identityKey(fresh)!==identityKey(baseline.handshake))throw Error('UV-32 identification differs from the previous Bluetooth read');
    consumeUv32ReadSession(radio);
    radio.busy=true;ownsBusy=true;
-   for(const [a,bytes] of await readUv32ConfigBlocks(radio,missing,signal))saved.set(a,bytes);
+   for(const [a,bytes] of await readUv32ConfigBlocks(radio,addresses,signal))saved.set(a,bytes);
    await finishUv32Session(radio,'read');
    radio.busy=false;ownsBusy=false;
   }
   checkCancelled();
-  if(radio.device!==device||!radio.connected)throw Error('UV-32 connection changed before writing');
+  if(radio.generation!==generationAtStart||radio.device!==device||!radio.connected)throw Error('UV-32 connection changed before writing');
   report.stage='identifying';
   stage('Identifying UV-32 for writing…');
   const identity=await identifyProfile(radio,'uv32',{sendMode:'without-response',writeSession:true});

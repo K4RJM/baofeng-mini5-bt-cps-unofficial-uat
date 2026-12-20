@@ -1,3 +1,4 @@
+import {prepareUv32Bridge} from './uat-protocols.mjs?v=20.46';
 // All decoding, quantization and transfer stay in the programmer tab.
 import {limitsKey,exchange,packet} from './uv32-ranges.mjs';
 import {supportsNames} from './uv32-names.mjs';
@@ -61,7 +62,7 @@ export function frame(slot,seq,data){
 }
 export async function upload(ask,slot,data,progress=()=>{},version="1.1.75"){
  const header=frame(slot,0,data);
- if(!['1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103','1.1.104'].includes(version)||await ask('?CLASSIC')!=='#CLASSIC READY '+version)throw Error('Use Read Cable with Classic 1.1.75 through 1.1.104.');
+ if(!['1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103','1.1.104','1.1.105'].includes(version)||await ask('?CLASSIC')!=='#CLASSIC READY '+version)throw Error('Use Read Cable with Classic 1.1.75 through 1.1.105.');
  for(let i=0;i<=bytes/32;i++){
   const reply=await ask(i?frame(slot,i,data):header);
   if(reply!==(i===bytes/32?'#PIY':'#PIK'))throw Error('Picture unconfirmed. Restart the radio, stay on Home and use Read Cable. If refused again, the slot may contain other data.');
@@ -77,11 +78,11 @@ export function decodeDisplay(line){
  }
  throw Error('Power Display could not be verified. Use Read Cable again.');
 }
-export const hasPowerDisplay=version=>version==='1.1.78'||version==='1.1.79'||version==='1.1.80'||version==='1.1.81'||version==='1.1.82'||version==='1.1.83'||version==='1.1.84'||version==='1.1.85'||version==='1.1.86'||version==='1.1.87'||version==='1.1.88'||version==='1.1.89'||version==='1.1.90'||version==='1.1.91'||version==='1.1.92'||version==='1.1.93'||version==='1.1.94'||version==='1.1.95'||version==='1.1.96'||version==='1.1.97'||version==='1.1.98'||version==='1.1.99'||version==='1.1.100'||version==='1.1.101'||version==='1.1.102'||version==='1.1.103'||version==='1.1.104';
+export const hasPowerDisplay=version=>version==='1.1.78'||version==='1.1.79'||version==='1.1.80'||version==='1.1.81'||version==='1.1.82'||version==='1.1.83'||version==='1.1.84'||version==='1.1.85'||version==='1.1.86'||version==='1.1.87'||version==='1.1.88'||version==='1.1.89'||version==='1.1.90'||version==='1.1.91'||version==='1.1.92'||version==='1.1.93'||version==='1.1.94'||version==='1.1.95'||version==='1.1.96'||version==='1.1.97'||version==='1.1.98'||version==='1.1.99'||version==='1.1.100'||version==='1.1.101'||version==='1.1.102'||version==='1.1.103'||version==='1.1.104'||version==='1.1.105';
 export async function saveDisplay(ask,state,next){
  const saved=state.powerDisplay;
  if(!hasPowerDisplay(state.version)||!knownDisplay(saved)||!knownDisplay(next))
-  throw Error('Use Read Cable with Classic 1.1.78 through 1.1.104.');
+  throw Error('Use Read Cable with Classic 1.1.78 through 1.1.105.');
  if(await ask('?CLASSIC')!=='#CLASSIC READY '+state.version)
   throw Error('Classic version changed. Use Read Cable again.');
  if(decodeDisplay(await ask('?HR4'))!==saved)
@@ -98,7 +99,28 @@ export async function readBluetoothDisplay(radio,run){
  const link=radio.char,generation=radio.generation;
  const live=()=>radio.connected && radio.char===link && radio.generation===generation;
  const check=()=>{if(!live()||radio.rx.length||radio.waiter)throw Error('Bluetooth changed. Read Bluetooth again.');};
+ async function prepare(){
+  check();
+  if(link.service?.getCharacteristics){
+   const chars=await radio.native('Inspecting Bluetooth bridge',()=>link.service.getCharacteristics(),radio.deadlines.discovery);
+   await prepareUv32Bridge(radio,link,chars,()=>{if(!live())throw Error('Bluetooth changed during setup.');});
+  }
+ }
  async function ask(cmd){
+  const read=cmd==='?CLASSIC'||cmd==='?HR4';
+  for(let attempt=0;;attempt++){
+   const start=radio.rx.length;
+   let received=0;
+   try{
+    return await exchangeLine(cmd,()=>received++);
+   }catch(e){
+    if(!read||attempt||received||start||!live()||radio.rx.length||radio.waiter||!/timeout/i.test(e.message))
+     throw Error(cmd.split(' ')[0]+' · '+e.message);
+    await prepare();
+   }
+  }
+ }
+ async function exchangeLine(cmd,mark){
   check();
   const bytes=new TextEncoder().encode(cmd+'\n');
   await radio.native('Classic Power Display',()=>link.writeValueWithoutResponse(bytes),radio.deadlines.send);
@@ -106,12 +128,13 @@ export async function readBluetoothDisplay(radio,run){
   const end=Date.now()+1500;
   while(line.length<40 && Date.now()<end && live()){
    const [b]=await radio.wait(1,Math.max(1,end-Date.now()));
-   if(b===10){check();return line;}
+   mark();if(b===10){check();return line;}
    if(b<32||b>126)break;
    line+=String.fromCharCode(b);
   }
   throw Error('Invalid Bluetooth display response.');
  }
+ await prepare();
  const version=(await ask('?CLASSIC')).match(/^#CLASSIC READY (1\.1\.\d+)$/)?.[1];
  if(!hasPowerDisplay(version))return null;
  const state={version,powerDisplay:decodeDisplay(await ask('?HR4')),live,run,
@@ -121,7 +144,7 @@ export async function readBluetoothDisplay(radio,run){
   }};
  return state;
 }
-function displaySelector(el,card,state){
+function displaySelector(el,card,state,onFailure){
  const enabled=hasPowerDisplay(state?.version)&&knownDisplay(state.powerDisplay)&&(state.port||state.live?.());
  let selected=enabled?state.powerDisplay:null,writing=false;
  const grid=el('div'),choices=[],bar=el('div'),save=el('button','Save display to radio'),status=el('span');
@@ -155,7 +178,7 @@ function displaySelector(el,card,state){
  }
  status.textContent=enabled?'On radio · '+displayNames[selected]:hasPowerDisplay(state?.version)?
   'Power Display unavailable. Return to Home and use Read Cable again.':
-  'Return to Home and use Read Bluetooth or Read Cable with Classic 1.1.78–104.';
+  'Return to Home and use Read Bluetooth or Read Cable with Classic 1.1.78–105.';
  const apply=async()=>{
   if(save.disabled||state.busy||!card.isConnected)return;
   writing=state.busy=true;refresh();status.textContent='Checking the radio…';
@@ -167,13 +190,13 @@ function displaySelector(el,card,state){
    finally{await state.port.close();}
    }
    status.textContent='Saved and verified · '+displayNames[selected]+'. Restart the radio to see it.';
-  }catch(err){status.textContent=err.message;}
+  }catch(err){status.textContent=err.message;if(state.save && onFailure)onFailure(err);}
   finally{state.busy=writing=false;refresh();}
  };
  save.onclick=()=>state?.run?state.run(apply):apply();
  refresh();bar.append(save,status);card.append(grid,bar);
 }
-export function mountPictures(d,content,report){
+export function mountPictures(d,content,report,onClassic){
  const el=(tag,text='')=>{const n=d.createElement(tag);n.textContent=text;return n;};
  const card=el('section');card.className='card';card.style.padding='1rem';
  card.append(el('h3','Power Display'),el('p','Switch pictures without uploading again, or show battery voltage. You can also switch on the radio under Menu → 4 → 2.'));
@@ -181,18 +204,30 @@ export function mountPictures(d,content,report){
  const bt=report?.[bluetoothDisplay];
  if(bt?.load && !supportsNames(report)){
   const load=el('button','Read Power Display via Bluetooth'),message=el('p');
+  const show=value=>{
+   onClassic?.();
+   displaySelector(el,card,value,error=>{
+    delete bt.current;
+    load.hidden=false;load.disabled=false;
+    message.textContent=error.message+' Read Power Display again to verify before changing it.';
+   });
+  };
   load.type='button';
   load.onclick=()=>bt.run(async()=>{
    if(load.disabled||!card.isConnected)return;
    load.disabled=true;message.textContent='Checking Classic…';
    try{
     const value=await bt.load();
-    if(!value)throw Error('Power Display needs Classic 1.1.78–104.');
-    Object.assign(bt,value);delete bt.load;
-    load.remove();message.remove();displaySelector(el,card,bt);
+    if(!value)throw Error('Power Display needs Classic 1.1.78–105.');
+    bt.current=value;
+    if(!card.isConnected)return;
+    load.hidden=true;message.textContent='';
+    card.replaceChildren(...Array.from(card.children).slice(0,4));
+    show(value);
    }catch(e){message.textContent='Cannot read Power Display. '+e.message;load.disabled=false;}
   });
   card.append(load,message);
+  if(bt.current?.live() && knownDisplay(bt.current.powerDisplay)){load.hidden=true;show(bt.current);}
  }else displaySelector(el,card,supportsNames(report)?state:bt);
  if(!supportsNames(report)){
   content.append(card);return;

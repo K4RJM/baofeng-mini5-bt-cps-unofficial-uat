@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {uv32WireDecode} from '../scripts/uv32-codec.mjs';
 import {Reader} from '../read-test/reader.mjs';
 import {captureUv32Channels} from '../scripts/uat-uv32-read.mjs';
 import {writeUv32Bluetooth} from '../scripts/uat-uv32-write.mjs';
@@ -192,7 +193,7 @@ test('Bluetooth captures the ten names, renames banks 1 and 10, and preserves ad
   const next=editUv32ZoneName(editUv32ZoneName(before,1,'Home'),10,'Travel');
   assert.deepEqual([uv32Preview(next).readout.zones[0].name,uv32Preview(next).readout.zones[9].name],['Home','Travel']);
   const report=await writeUv32Bluetooth(radio,read,next);
-  assert.equal(report.acknowledged,252);assert.equal(report.renamedBanks,2);assert.equal(fake.reads,258);
+  assert.equal(report.acknowledged,252);assert.equal(report.renamedBanks,2);assert.equal(fake.reads,260);
   assert.deepEqual(fake.raw.subarray(0x8320),originalTail);
   assert.ok(fake.bankTail.every(v=>v===0xd3));
   const stored=uv32ImageFromHex(Buffer.from(fake.raw).toString('hex'));
@@ -224,8 +225,14 @@ test('Bluetooth settings, VFO and DTMF come from the radio and edited fields per
   assert.deepEqual(values,uv32Preview(known).readout);assert.equal(values.dtmf.localId,'12300');assert.equal(values.dtmf.entries[0].code,'20202');
   let edited=editUv32Dtmf(image,{number:3,field:'name',value:'LOCAL'});
   edited=editUv32Vfo(edited,'B','Bandwidth','Wide');edited=editUv32Setting(edited,'SQL','3');
+  // Change another field on the radio after the initial capture.
+  const remote=editUv32Setting(image,'Beep',image[0x8046]?'Off':'Beep');
+  const fresh=uv32WireDecode(remote);
+  assert.notDeepEqual(fresh,fake.raw);
+  fake.raw.set(fresh);
   const result=await writeUv32Bluetooth(radio,read,edited);
-  assert.equal(result.acknowledged,253);assert.equal(fake.reads,258);
+  assert.equal(result.acknowledged,253);assert.equal(fake.reads,261);
+  edited=editUv32Setting(edited,'Beep',remote[0x8046]?'Beep':'Off');
   const again=uv32ChannelCaptureImage(await captureUv32Channels(radio,opts));
   assert.deepEqual(uv32Preview(again).readout,uv32Preview(edited).readout);
  });
