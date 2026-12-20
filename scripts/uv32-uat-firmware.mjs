@@ -4,7 +4,7 @@ import {limitsKey,rangeCapable,decode as decodeRanges,exchange as rangeExchange}
 // SPDX-License-Identifier: GPL-3.0-or-later
 const releaseChannel='UAT';
 const basename='classic-'+releaseChannel.toLowerCase();
-const BAUD=115200,manifest={version:'1.1.106'};
+const BAUD=115200,manifest={version:'1.1.107'};
 import {readUv32SerialImage} from './uat-uv32-serial.mjs';
 
 // No persistent version cache. A different UV-32 can use the very same cable.
@@ -21,6 +21,7 @@ export function classicStatus(installed,offered=manifest.version){
 // the loader and leave the streams usable for the normal CPS handshake.
 // The maintenance cable greeting uses 1.1.97 for protocol compatibility.
 const maintenanceIds=new Set([
+ '9c98fb7c1ae8d3839cab387f91e70848',
  'c546a528314c211f88a12414faa2c691',
  '1feb43590b9f3d13723fd78640a6077e',
  '37f4ef1ef4eaafda062cb1574f131d97','bff7fd05e82d5d6a50269325251efbc3',
