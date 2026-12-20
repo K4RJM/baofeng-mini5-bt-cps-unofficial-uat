@@ -16,7 +16,7 @@ const version=live?base:base+'-UAT.'+sha.slice(0,7);
 let html=await readFile('dist/index.html','utf8');
 if(!html.includes('<body>')||!html.includes('Version '+base))throw Error('UAT branding anchors missing');
 if(!html.includes('<h3>'+base+' ·'))throw Error('Add What’s new notes for version '+base);
-if(!live)html=html.replace('<body>','<body>\n<div role="note" style="padding:4px 18px;background:#663d00;color:#fff3d4;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;line-height:1.15"><strong>UAT · DEVELOPMENT</strong><span>Build '+version+'</span><a style="color:inherit;margin-left:auto" href="https://k4rjm.github.io/ham-rx/" target="_blank" rel="noopener noreferrer">Open LIVE ↗</a></div>').replace('Version '+base,'UAT · build '+version);
+if(!live)html=html.replace('<body>','<body>\n<div role="note" style="padding:4px 18px;background:#663d00;color:#fff3d4;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;line-height:1.15"><strong>UAT · DEVELOPMENT</strong><span>Build '+version+'</span><a style="color:inherit;margin-left:auto" href="aprs-4u.html" target="_blank" rel="noopener noreferrer">APRS-4U UAT ↗</a><a style="color:inherit" href="https://k4rjm.github.io/ham-rx/" target="_blank" rel="noopener noreferrer">Open LIVE ↗</a></div>').replace('Version '+base,'UAT · build '+version);
 if(live)html=html.replace(/<section class="release-entry"><h3>20\.(?:3[4-9]|4[0-6]|6[6-9]) ·[^<]*<\/h3><p>[^<]*<\/p><\/section>/g,'');
 html=html.replace('href="https://github.com/K4RJM/baofeng-mini5-bt-cps-unofficial" target="_blank"','href="https://github.com/'+repository+'" target="_blank"');
 html=replaceOnce(html,"style.css?v="+base,"style.css?v="+revision);
@@ -79,18 +79,19 @@ if(!live){
  }
 }
 {
+ if(!live)await writeFile('dist/aprs-4u.html',await readFile('aprs-4u.html'));
  // Both programmers use the same recovery checks and only their own package.
  const release='classic-'+environment.toLowerCase();
  const head=JSON.parse(await readFile(release+'.manifest.json','utf8'));
  const installer=await readFile(release+'.html');
- if(head.channel!==environment||head.version!=='1.1.109'||head.installer?.filename!==release+'.html'||
+ if(head.channel!==environment||head.version!=='1.1.110'||head.installer?.filename!==release+'.html'||
     head.installer.bytes!==installer.length||head.installer.sha256!==createHash('sha256').update(installer).digest('hex'))
   throw Error('Missing or mismatched '+environment+' package.');
  await writeFile('dist/docs/UI-OFL.txt',await readFile('docs/UI-OFL.txt'));
  await writeFile('dist/uv32-uat-firmware.mjs',replaceOnce(await readFile('scripts/uv32-uat-firmware.mjs','utf8'),"const releaseChannel='UAT';","const releaseChannel='"+environment+"';"));
  await writeFile('dist/'+release+'-'+head.installer.sha256+'.json',JSON.stringify(installer.toString('base64')));
  await writeFile('dist/'+release+'.manifest.json',JSON.stringify(head));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.109_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.109_Source.zip'));
+ await writeFile('dist/assets/Ham-Rx_Classic_1.1.110_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.110_Source.zip'));
  let ui=await readFile('dist/uat-uv32-ui.mjs','utf8');
  ui=replaceOnce(ui,' const stageImage=',` const {button:firmware,readImage:readClassicImage,reset:resetClassic}=mountClassic(cableWrite,backupFile,()=>{
   capture=null;writeDevice=null;refresh();
