@@ -43,7 +43,7 @@ test('Classic UAT validates both files, rejects stale installations and protects
  offered.channel='UAT';
  const panel=await open(),frame=panel.querySelector('iframe');
  assert.equal(frame.classicChannel,'UAT');assert.ok(frame.srcdoc===original.toString());
- assert.equal(await frame.classicReleaseHead(head.buildId),'1.1.111');
+ assert.equal(await frame.classicReleaseHead(head.buildId),'1.1.112');
  offered.buildId='0'.repeat(32);
  await assert.rejects(frame.classicReleaseHead(head.buildId),/has changed/);
  let busy=true;
