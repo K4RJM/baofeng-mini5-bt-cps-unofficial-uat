@@ -61,7 +61,7 @@ export function frame(slot,seq,data){
 }
 export async function upload(ask,slot,data,progress=()=>{},version="1.1.75"){
  const header=frame(slot,0,data);
- if(!['1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103'].includes(version)||await ask('?CLASSIC')!=='#CLASSIC READY '+version)throw Error('Use Read Cable with Classic 1.1.75 through 1.1.103.');
+ if(!['1.1.75','1.1.76','1.1.77','1.1.78','1.1.79','1.1.80','1.1.81','1.1.82','1.1.83','1.1.84','1.1.85','1.1.86','1.1.87','1.1.88','1.1.89','1.1.90','1.1.91','1.1.92','1.1.93','1.1.94','1.1.95','1.1.96','1.1.97','1.1.98','1.1.99','1.1.100','1.1.101','1.1.102','1.1.103','1.1.104'].includes(version)||await ask('?CLASSIC')!=='#CLASSIC READY '+version)throw Error('Use Read Cable with Classic 1.1.75 through 1.1.104.');
  for(let i=0;i<=bytes/32;i++){
   const reply=await ask(i?frame(slot,i,data):header);
   if(reply!==(i===bytes/32?'#PIY':'#PIK'))throw Error('Picture unconfirmed. Restart the radio, stay on Home and use Read Cable. If refused again, the slot may contain other data.');
@@ -77,11 +77,11 @@ export function decodeDisplay(line){
  }
  throw Error('Power Display could not be verified. Use Read Cable again.');
 }
-export const hasPowerDisplay=version=>version==='1.1.78'||version==='1.1.79'||version==='1.1.80'||version==='1.1.81'||version==='1.1.82'||version==='1.1.83'||version==='1.1.84'||version==='1.1.85'||version==='1.1.86'||version==='1.1.87'||version==='1.1.88'||version==='1.1.89'||version==='1.1.90'||version==='1.1.91'||version==='1.1.92'||version==='1.1.93'||version==='1.1.94'||version==='1.1.95'||version==='1.1.96'||version==='1.1.97'||version==='1.1.98'||version==='1.1.99'||version==='1.1.100'||version==='1.1.101'||version==='1.1.102'||version==='1.1.103';
+export const hasPowerDisplay=version=>version==='1.1.78'||version==='1.1.79'||version==='1.1.80'||version==='1.1.81'||version==='1.1.82'||version==='1.1.83'||version==='1.1.84'||version==='1.1.85'||version==='1.1.86'||version==='1.1.87'||version==='1.1.88'||version==='1.1.89'||version==='1.1.90'||version==='1.1.91'||version==='1.1.92'||version==='1.1.93'||version==='1.1.94'||version==='1.1.95'||version==='1.1.96'||version==='1.1.97'||version==='1.1.98'||version==='1.1.99'||version==='1.1.100'||version==='1.1.101'||version==='1.1.102'||version==='1.1.103'||version==='1.1.104';
 export async function saveDisplay(ask,state,next){
  const saved=state.powerDisplay;
  if(!hasPowerDisplay(state.version)||!knownDisplay(saved)||!knownDisplay(next))
-  throw Error('Use Read Cable with Classic 1.1.78 through 1.1.103.');
+  throw Error('Use Read Cable with Classic 1.1.78 through 1.1.104.');
  if(await ask('?CLASSIC')!=='#CLASSIC READY '+state.version)
   throw Error('Classic version changed. Use Read Cable again.');
  if(decodeDisplay(await ask('?HR4'))!==saved)
@@ -155,7 +155,7 @@ function displaySelector(el,card,state){
  }
  status.textContent=enabled?'On radio · '+displayNames[selected]:hasPowerDisplay(state?.version)?
   'Power Display unavailable. Return to Home and use Read Cable again.':
-  'Return to Home and use Read Bluetooth or Read Cable with Classic 1.1.78–103.';
+  'Return to Home and use Read Bluetooth or Read Cable with Classic 1.1.78–104.';
  const apply=async()=>{
   if(save.disabled||state.busy||!card.isConnected)return;
   writing=state.busy=true;refresh();status.textContent='Checking the radio…';
@@ -187,7 +187,7 @@ export function mountPictures(d,content,report){
    load.disabled=true;message.textContent='Checking Classic…';
    try{
     const value=await bt.load();
-    if(!value)throw Error('Power Display needs Classic 1.1.78–103.');
+    if(!value)throw Error('Power Display needs Classic 1.1.78–104.');
     Object.assign(bt,value);delete bt.load;
     load.remove();message.remove();displaySelector(el,card,bt);
    }catch(e){message.textContent='Cannot read Power Display. '+e.message;load.disabled=false;}

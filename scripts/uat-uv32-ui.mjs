@@ -142,7 +142,7 @@ export function installUv32Reader({radio,run,connect:openLink,message,refresh,re
  };
  (gpsWarning||read).insertAdjacentElement('beforebegin',save);
  const backupFile=addFileButton('uv32ReadBackup','↧ Save read backup',view);
- backupFile.onclick=()=>{if(readBackup)exportImage(readBackup,'uv32-original-radio-backup.img');};
+ backupFile.onclick=()=>{if(readBackup)exportImage(readBackup,'UV32-programming-'+new Date().toISOString().replace(/[:.]/g,'-')+'.img');};
  const stageImage=(next,keepUndo=true,nextPending=[],bank=1)=>{
   if(keepUndo)remember();
   else undo=[];

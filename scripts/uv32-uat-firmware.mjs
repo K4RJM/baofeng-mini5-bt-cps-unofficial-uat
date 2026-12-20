@@ -4,7 +4,7 @@ import {limitsKey,rangeCapable,decode as decodeRanges,exchange as rangeExchange}
 // SPDX-License-Identifier: GPL-3.0-or-later
 const releaseChannel='UAT';
 const basename='classic-'+releaseChannel.toLowerCase();
-const BAUD=115200,manifest={version:'1.1.103'};
+const BAUD=115200,manifest={version:'1.1.104'};
 import {readUv32SerialImage} from './uat-uv32-serial.mjs';
 
 // No persistent version cache. A different UV-32 can use the very same cable.
@@ -21,6 +21,7 @@ export function classicStatus(installed,offered=manifest.version){
 // the loader and leave the streams usable for the normal CPS handshake.
 // The maintenance cable greeting uses 1.1.97 for protocol compatibility.
 const maintenanceIds=new Set([
+ '37f4ef1ef4eaafda062cb1574f131d97','bff7fd05e82d5d6a50269325251efbc3',
  '0ad1082d9246e6948f0155790b1e629f','3f818c4908ab433753f89c3967fdd0bc',
  '56a569f1f7a06917391e692dd09bec3e','bacc80504be5e32a64daa3bf49b6dcc6'
 ]);
@@ -103,14 +104,15 @@ export function createClassicReader(showVersion){
  return {inspect,readImage,reset};
 }
 
-export function mountClassic(anchor,backup,onChange){
- const button=document.createElement('button');
- button.id='uv32UatFirmware';
+export function mountClassic(anchor,backup,onChange,existing){
+ const button=existing||document.createElement('button');
+ if(!existing)button.id='uv32UatFirmware';
+ else button.textContent='';
  button.type='button';
  button.hidden=true;
  const label=document.createElement('span'),version=document.createElement('span');
  button.append(label,version);
- anchor.after(button);
+ if(!existing)anchor.after(button);
  let installed=null;
  function render(){
   const state=classicStatus(installed);
@@ -169,7 +171,7 @@ export function mountClassic(anchor,backup,onChange){
   dialog.id='uv32UatDialog';
   dialog.setAttribute('aria-labelledby','classicTitle');
   dialog.style.cssText='width:min(960px,96vw);height:min(830px,94vh);padding:0;border:0;border-radius:12px';
-  dialog.innerHTML='<header style="display:flex;align-items:center;gap:12px;padding:10px"><strong id="classicTitle">UV-32 firmware · '+releaseChannel+'</strong><span role="status" style="flex:1"></span><button type="button" data-check>Check version</button><button type="button" data-copy>Save original read</button><button type="button" data-close>Close</button></header><iframe title="Classic installer" style="border:none;width:100%;height:calc(100% - 70px)"></iframe>';
+  dialog.innerHTML='<header style="display:flex;align-items:center;gap:12px;padding:10px"><strong id="classicTitle">UV-32 firmware · '+releaseChannel+'</strong><span role="status" style="flex:1"></span><button type="button" data-check>Check version</button><button type="button" data-copy hidden>Download backup</button><button type="button" data-close>Close</button></header><iframe title="Classic installer" style="border:none;width:100%;height:calc(100% - 70px)"></iframe>';
   const frame=dialog.querySelector('iframe'),status=dialog.querySelector('[role=status]');
   const check=dialog.querySelector('[data-check]'),copy=dialog.querySelector('[data-copy]');
   let checking=false;
@@ -224,6 +226,10 @@ export function mountClassic(anchor,backup,onChange){
    if(hash!==head.installer.sha256||bytes.byteLength!==head.installer.bytes)throw Error(releaseChannel+' files differ. Refresh the programmer. Received '+bytes.byteLength+' bytes, checksum '+hash.slice(0,12)+'.');
    if(!dialog.open)return;
    frame.classicChannel=releaseChannel;
+   if(!backup.disabled)frame.classicDownloadBackup=()=>{
+    if(!dialog.open||busy()||backup.disabled||button.disabled||button.hidden)return false;
+    backup.click();return true;
+   };
    frame.classicReleaseHead=async(id)=>{
     if(!dialog.open||checking||button.disabled||button.hidden||head.buildId!==id)throw Error('The programmer is busy or the selected radio changed.');
     const fresh=await readHead();
