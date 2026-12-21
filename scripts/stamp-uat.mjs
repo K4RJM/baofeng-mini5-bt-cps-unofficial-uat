@@ -84,14 +84,14 @@ if(!live){
  const release='classic-'+environment.toLowerCase();
  const head=JSON.parse(await readFile(release+'.manifest.json','utf8'));
  const installer=await readFile(release+'.html');
- if(head.channel!==environment||head.version!=='1.1.122'||head.installer?.filename!==release+'.html'||
+ if(head.channel!==environment||head.version!=='1.1.123'||head.installer?.filename!==release+'.html'||
     head.installer.bytes!==installer.length||head.installer.sha256!==createHash('sha256').update(installer).digest('hex'))
   throw Error('Missing or mismatched '+environment+' package.');
  await writeFile('dist/docs/UI-OFL.txt',await readFile('docs/UI-OFL.txt'));
  await writeFile('dist/uv32-uat-firmware.mjs',replaceOnce(await readFile('scripts/uv32-uat-firmware.mjs','utf8'),"const releaseChannel='UAT';","const releaseChannel='"+environment+"';"));
  await writeFile('dist/'+release+'-'+head.installer.sha256+'.json',JSON.stringify(installer.toString('base64')));
  await writeFile('dist/'+release+'.manifest.json',JSON.stringify(head));
- await writeFile('dist/assets/Ham-Rx_Classic_1.1.122_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.122_Source.zip'));
+ await writeFile('dist/assets/Ham-Rx_Classic_1.1.123_Source.zip',await readFile('assets/Ham-Rx_Classic_1.1.123_Source.zip'));
  let ui=await readFile('dist/uat-uv32-ui.mjs','utf8');
  ui=replaceOnce(ui,' const stageImage=',` const {button:firmware,readImage:readClassicImage,reset:resetClassic}=mountClassic(cableWrite,backupFile,()=>{
   capture=null;writeDevice=null;refresh();
