@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // KDH framing adapted from Ham-Rx Universal 1.3.2 and FlintWave 19e7849.
-// The CPS extension is specific to Ham-Rx BF-F8HP Pro NRF V0.54.13.
-export const release = Object.freeze({
+// The CPS extension is specific to Ham-Rx BF-F8HP Pro NRF.
+export const previous = Object.freeze({
   version:'0.54.13',
   firmware:'ab3d4583048a75e96c100243af68394cc883fa1a27df8898aace5f201b8e9d17',
   fonts:'1b8c8a2b4dc0da9faf4c8d629b876b1377830c66f6442cab135840136d517469'
+});
+export const release = Object.freeze({
+  version:'0.54.14',
+  firmware:'13729d03b16726a8cb386ad27db0a9c4047b2a9d1bc06886dd37f576c427898d',
+  fonts:previous.fonts
 });
 const ascii = text => new TextEncoder().encode(text);
 const bytes = (...args) => Uint8Array.of(...args);
@@ -14,9 +19,10 @@ const check = (ok,reason) => { if(!ok)throw Error(reason); };
 export async function hash(data){
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
 }
-export async function validate(image,pack){
-  check(image.length===122820 && await hash(image)===release.firmware,'Firmware integrity check failed. Reload UAT.');
-  check(pack.length===49152 && await hash(pack)===release.fonts,'Font integrity check failed. Reload UAT.');
+export async function validate(image,pack,build=release){
+  check(build===release||build===previous,'Unrecognized build.');
+  check(image.length===122820 && await hash(image)===build.firmware,'Firmware integrity check failed. Reload UAT.');
+  check(pack.length===49152 && await hash(pack)===build.fonts,'Font integrity check failed. Reload UAT.');
 }
 function crc(data){
   let sum=0;
@@ -91,9 +97,9 @@ export async function enter(io,afterFlash,progress,pause){
   await io.write(bytes(83,69,78,68,18,13,10,10,16,3,13,2,17,12,18,10,17,6,4,14,2,9,13,0,0));
   check((await io.take(1,2000))[0]===6,'Radio declined programming mode.');
 }
-async function identify(io){
+async function identify(io,build){
   for(let i=0;i<2;i++){
-    check(same(await read(io,0x4856,16),ascii('HRV1V0.54.13<?F1')),'This radio needs Ham-Rx NRF V0.54.13. Use the full install.');
+    check(same(await read(io,0x4856,16),ascii('HRV1V'+build.version+'<?F1')),'This radio needs Ham-Rx NRF V'+build.version+'. Use the full install.');
     check(same(await read(io,0x484d,16),bytes(72,82,53,1,196,96,21,0,83,70,68,80,0,1,1,255)),'Unexpected storage chip. No further writes.');
   }
 }
@@ -102,7 +108,7 @@ async function block(io,i){
   check(r[32]===165,'Storage read marker missing. Stopped.');
   return r.subarray(0,32);
 }
-async function fonts(io,pack,progress){
+async function fonts(io,pack,progress,build){
   const changed=[];
   const target=i=>pack.subarray(i*32,i*32+32);
   // Check the ENTIRE slot before sending the first programming frame.
@@ -115,7 +121,7 @@ async function fonts(io,pack,progress){
     if(i%16===0)progress('Checking font storage',i/1536*.3);
   }
   if(changed.includes(0))changed.push(changed.shift());
-  await identify(io);
+  await identify(io,build);
   for(const [k,i] of changed.entries()){
     const data=target(i);
     await io.write(fontFrame(i,data));
@@ -128,19 +134,19 @@ async function fonts(io,pack,progress){
     verify.set(await block(io,i),32*i);
     if(i%16===0)progress('Verifying all 48 KiB',.75+.25*i/1536);
   }
-  check(await hash(verify)===release.fonts,'Final font check failed.');
+  check(await hash(verify)===build.fonts,'Final font check failed.');
   return changed.length;
 }
-export async function install(io,image,pack,full,progress=()=>{},pause=wait){
-  await validate(image,pack);
+export async function install(io,image,pack,full,progress=()=>{},pause=wait,build=release){
+  await validate(image,pack,build);
   if(full)await flash(io,image,progress,pause);
   const base=full ? .36 : 0;
   progress('Connecting to Ham-Rx Classic',base);
   await enter(io,full,progress,pause);
   let count,failure;
   try{
-    await identify(io);
-    count=await fonts(io,pack,(msg,n)=>progress(msg,base+n*(1-base)));
+    await identify(io,build);
+    count=await fonts(io,pack,(msg,n)=>progress(msg,base+n*(1-base)),build);
   }catch(e){failure=e;throw e;}finally{
     // E ends CPS and cannot program the radio. Never retry an uncertain write.
     try{

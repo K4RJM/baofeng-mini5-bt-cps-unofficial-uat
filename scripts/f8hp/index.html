@@ -18,7 +18,8 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 </style></head><body><main>
 <header><strong>Ham-<b>Rx</b> &nbsp; / &nbsp; UAT</strong><a href="/ham-rx-uat/?radio=bff8hppro">Back to programmer</a></header>
 <h1>BF-F8HP Pro <b>NRF</b></h1>
-<p>Classic V0.54.13 &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
+<p>Classic V<span class="version">0.54.14</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
+<p><span id="notes">Corrected startup image, separate scan bar and single-watch history. RX and TX audio levels need hardware testing.</span> <a id="switch" hidden></a></p>
 <aside><strong>Experimental · NRF only</strong> — Verify that Radio Info shows NRF. The bootloader cannot distinguish NRFB. Using the wrong build can leave the radio unusable. This build has passed simulation only.</aside>
 <section>
 <div class="line"><strong>Install over USB</strong><small>120 firmware blocks &nbsp;·&nbsp; 48 KiB font pack</small></div>
@@ -26,7 +27,7 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <li>With the radio off, hold both side keys (SK1 and SK2) while powering on. Release them in update mode.</li>
 <li>Choose Install and select the cable. Leave it connected until verification finishes. Follow any power-cycle prompt.</li></ol>
 <button id="full" disabled>My radio shows NRF · Install firmware + fonts</button>
-<details><summary>Already on V0.54.13? Install or verify fonts only</summary>
+<details><summary>Already on V<span class="version">0.54.14</span>? Install or verify fonts only</summary>
 <p>Start in normal radio mode. This resumes completed blocks and stops on conflicting data. No erasing.</p>
 <button id="fonts" disabled>Install or verify fonts</button></details>
 <p class="line"><small id="step">Preparing installer…</small><small id="percent"></small></p>
@@ -35,15 +36,23 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 </section>
 <footer>Use desktop Chrome or Edge with Web Serial. Firmware blocks are acknowledged by the loader. Fonts are read back and verified. Nothing from the radio is uploaded. <a href="./Arimo-OFL.txt">Font license</a></footer>
 </main><script type="module">
-import {install,validate,release} from './install.mjs';
+import {install,validate,release as current,previous} from './install.mjs';
 import {withCable} from './serial.mjs';
 const $=s=>document.querySelector(s);
+const url=new URL(location.href);
+const release=url.searchParams.get('build')===previous.version?previous:current;
+const alternate=release===current?previous:current;
+for(const el of document.querySelectorAll('.version'))el.textContent=release.version;
+if(release===previous)$('#notes').textContent='Previous experimental release.';
+url.searchParams.set('build',alternate.version);
+$('#switch').href=url.href;
+$('#switch').textContent='Switch to V'+alternate.version;
 const buttons=document.querySelectorAll('button');
 const output=$('output');
 let busy=false,ready=false,firmware,fonts;
 window.isInstalling=()=>busy;
 if(window.parent!==window)document.querySelector('header a').hidden=true;
-function lock(){for(const button of buttons)button.disabled=busy||!ready;}
+function lock(){$('#switch').hidden=busy;for(const button of buttons)button.disabled=busy||!ready;}
 function progress(label,n){
   $('#step').textContent=label;
   $('progress').value=n;
@@ -55,7 +64,7 @@ async function start(full){
   busy=true;lock();output.textContent='';progress('Select the radio cable',0);
   try{
     const port=await navigator.serial.requestPort();
-    await withCable(port,io=>install(io,firmware,fonts,full,progress));
+    await withCable(port,io=>install(io,firmware,fonts,full,progress,undefined,release));
     output.textContent='Verified V'+release.version+' and the complete font pack.';
   }catch(e){
     const cancelled=e.name==='NotFoundError';
@@ -73,7 +82,7 @@ async function asset(name,digest){
 try{
   if(!navigator.serial)throw Error('Web Serial is unavailable. Open in desktop Chrome or Edge.');
   [firmware,fonts]=await Promise.all([asset('firmware',release.firmware),asset('fonts',release.fonts)]);
-  await validate(firmware,fonts);
+  await validate(firmware,fonts,release);
   ready=true;lock();progress('Ready · both files verified',0);
 }catch(e){$('#step').textContent='Could not prepare installer';output.textContent=e.message;}
 </script></body></html>
