@@ -3,7 +3,7 @@ import {channelFields,vfoFields,scanFields,settings,datExtras,dtmfFields} from '
 import {tones} from './f8hp-schema.mjs';
 import {withCable} from './f8hp/serial.mjs';
 import {program,readRadio,backup,restore,verifyChannels} from './f8hp-cable.mjs';
-import {channelCsv,nativeRows,exactPlacement} from './f8hp-files.mjs';
+import {channelCsv,nativeRows,exactPlacement,uv32Source} from './f8hp-files.mjs';
 import {parseCsv} from './csv-import.mjs';
 import {planBankedImport} from './uv32-files.mjs';
 
@@ -55,10 +55,12 @@ function importList(source){
 async function readFile(file){
  if(file.size>2000000)throw Error('File exceeds the BF-F8HP Pro file size limit.');
  const bytes=new Uint8Array(await file.arrayBuffer());
+ const foreign=uv32Source(file.name,bytes);
+ if(foreign)return foreign;
  if(/\.dat$/i.test(file.name))return openDat(bytes);
  return decode(await restore(bytes));
 }
-function importChannels(fileTools,root,zone,replace,apply,initialFile){
+function importChannels(fileTools,root,zone,replace,apply,initialFile,prepared){
  const common=c=>({...c,txPower:swapPower(c.txPower)});
  const current={channelList:[root.channelList.flat().map(common)]};
  const key=c=>JSON.stringify(channelFields.map(([k])=>c[k]));
@@ -72,7 +74,8 @@ function importChannels(fileTools,root,zone,replace,apply,initialFile){
   }},
   readFile:async(file,prefs)=>{
    if(!file.zoneFiles&&/\.(dat|img)$/i.test(file.name)){
-    const source=await readFile(file);
+    const source=file===initialFile&&prepared?prepared:await readFile(file);
+    if(source.kind==='csv')return source;
     return importList(source.channelList.flatMap((rows,z)=>rows.flatMap((c,i)=>
      c.rxFreq?[{...c,sourceZone:source.areaName[z],sourceSlot:z*100+i+1,sourceMemberOrder:i}]:[])));
    }
@@ -193,13 +196,17 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   message('All 1,000 channel slots match the workspace · '+populated+' programmed. Firmware '+version+' · '+detail+' Nothing written.');
  });
  input.type='file';input.hidden=true;input.accept='.dat,.img,.csv,.tsv,.hmk,.rdt';document.body.append(input);
- function channels(replace,file){
-  importChannels(fileTools,root,zone,replace,(next,z)=>{reset();zone=z;commit(next);},file);
+ function channels(replace,file,prepared){
+  importChannels(fileTools,root,zone,replace,(next,z)=>{reset();zone=z;commit(next);},file,prepared);
  }
  input.onchange=()=>{
   const file=input.files?.[0];input.value='';if(!file)return;
   if(!/\.(dat|img)$/i.test(file.name))return channels(true,file);
-  if(discard())run(async()=>load(await readFile(file),file.name));
+  run(async()=>{
+   const source=await readFile(file);
+   if(source.kind==='csv')return channels(true,file,source);
+   if(discard())load(source,file.name);
+  });
  };
  action('Open','↥ Import file',()=>input.click());
  action('Append','＋ Append channels',()=>channels(false));
@@ -433,7 +440,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
    for(const [title,hint] of [
     ['Read and program','Power on normally. Close the desktop CPS and use Read Cable in Chrome or Edge. Select the programming cable. Keep the original read backup before editing.'],
     ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Classic V0.54.15 fits up to 16 characters (16 encoded bytes) within 156 pixels. Wide letters use more space. Zone names hold 12 bytes. Install V0.54.15 before writing channel names. Leave TX blank for receive only.'],
-    ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. Save DAT for the complete configuration. BF-F8HP Pro CSV retains channel settings, occupied zone names and slot numbers. After restarting, use Read Cable in this tab to compare with your last write. Verify channels compares with the current workspace. Import your saved DAT to compare after reopening the page.'],
+    ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. UV-32 CHIRP IMG and CPS DAT open a channel preview. Replace keeps the UV-32 slots and occupied zone names. Save DAT for the complete configuration. BF-F8HP Pro CSV retains channel settings, occupied zone names and slot numbers. After restarting, use Read Cable in this tab to compare with your last write. Verify channels compares with the current workspace. Import your saved DAT to compare after reopening the page.'],
     ['Write and verify','Review the channel counts and affected areas. Keep the cable attached until readback completes. A new or imported configuration replaces channels and settings, including empty slots.'],
     ['Firmware + fonts','Use Firmware Update for the experimental NRF build. Check the variant instructions before installation. Ordinary cable programming uses normal power-on mode.']
    ])card.append(el('h3',title),el('p',hint));

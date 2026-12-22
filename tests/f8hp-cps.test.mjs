@@ -124,7 +124,35 @@ test('BF-F8HP Pro refusal, stale reads, cancellation, bad ACK and mismatched ver
 });
 
 import {parseCsv} from '../csv-import.mjs';
-import {channelCsv,nativeRows,exactPlacement} from '../scripts/f8hp-files.mjs';
+import {channelCsv,nativeRows,exactPlacement,uv32Source} from '../scripts/f8hp-files.mjs';
+import {editUv32Channel,editUv32ZoneName} from '../scripts/uat-uv32-edit.mjs';
+import {saveUv32ChirpImage} from '../scripts/uv32-files.mjs';
+import {UV32_IMAGE_BYTES} from '../scripts/uat-uv32-image.mjs';
+
+test('BF-F8HP Pro imports UV-32 slots, zones, flags and receive-only channels',async()=>{
+ let image=new Uint8Array(UV32_IMAGE_BYTES).fill(255);
+ image=editUv32ZoneName(image,9,'Airband');
+ image=editUv32Channel(image,819,{rx:'121.50000',tx:'Off',name:'Air',power:'Medium',scan:'Skip',
+  signal:16,pttId:'EOT',squelch:'Code 1',busyLock:'On',fhss:'On',bandwidth:'Narrow'});
+ image=editUv32Channel(image,3,{rx:'146.52000',tx:'146.52000',rxTone:'D023N',txTone:'110.9',power:'Low',name:'Test'});
+ const file=saveUv32ChirpImage(image);
+ const result=uv32Source('edited.IMG',file);
+ const {channels,slots,zones}=exactPlacement(result.channels);
+ assert.deepEqual(slots,[3,819]);assert.equal(zones.get(8),'Airband');
+ assert.equal(channels[0].strRxCtsDcs,'D023N');assert.equal(channels[0].strTxCtsDcs,'110.9');
+ assert.equal(channels[0].txPower,1);
+ const c=channels[1];
+ assert.deepEqual([c.txFreq,c.txPower,c.scanAdd,c.signalGroup,c.pttid,c.sqMode,c.busyLock,c.fhss,c.bandwide],['',2,0,15,2,1,1,1,1]);
+ assert.equal(uv32Source('native.dat',saveDat(blank())),null);
+ assert.equal(uv32Source('native.img',await backup(fixture())),null);
+ assert.throws(()=>uv32Source('bad.img',file.slice(0,-6)),/metadata/);
+});
+test('BF-F8HP Pro exposes unsupported UV-32 values for review without changing TX',()=>{
+ const image=editUv32Channel(new Uint8Array(UV32_IMAGE_BYTES).fill(255),1,{rx:'136.50000',tx:'136.50000'});
+ const result=uv32Source('source.img',saveUv32ChirpImage(image));
+ assert.equal(result.channels.length,0);
+ assert.match(result.rows[0].error,/TX frequency/);
+});
 
 test('BF-F8HP Pro CSV preserves sparse channel numbers, tones, scan flags and zones',()=>{
  const r=blank();

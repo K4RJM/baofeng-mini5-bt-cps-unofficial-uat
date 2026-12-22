@@ -1,6 +1,10 @@
 // The BF-F8HP Pro's own CSV is a channel list with explicit zone and slot
 // numbers. The generic importer remains available for third-party files.
-import {emptyChannel,normalizeChannel} from './f8hp-codec.mjs';
+import {emptyChannel,normalizeChannel,nameSize} from './f8hp-codec.mjs';
+import {readUv32ChirpImage,uv32ChannelList} from './uv32-files.mjs';
+import {decodeUv32BankNames,UV32_IMAGE_BYTES} from './uat-uv32-image.mjs';
+import {suffix} from './uv32-names.mjs';
+import {readUv32Dat} from './uv32-dat.mjs';
 const basic=['Zone','Channel','Name','RX MHz','TX MHz','RX Tone','TX Tone','Power','Mode','Scan'];
 const fields=['busyLock','sqMode','pttid','signalGroup','fhss'];
 const headers=[...basic,'Zone number','Busy lock','Squelch mode','PTT ID','Signal group index','FHSS'];
@@ -58,6 +62,51 @@ export function nativeRows(rows,areaName){
   }catch(e){throw Error('CSV line '+line+' · '+e.message);}
  }
  return channels;
+}
+// A UV-32 file is a channel source, never a BF configuration or raw backup.
+// Leave native files to the existing model and checksum checks.
+export function uv32Source(filename,bytes){
+ const dat=/\.dat$/i.test(filename);
+ let slots,names;
+ if(dat){
+  if(!new TextDecoder().decode(bytes.subarray(0,130)).includes('BF-UVs CPS, Version=1.0.0.0,'))return null;
+  const {root}=readUv32Dat(bytes);
+  slots=root.channelList.flat();
+  names=root.areaName;
+ }else{
+  if(!/\.img$/i.test(filename)||bytes[UV32_IMAGE_BYTES]!==0||bytes[UV32_IMAGE_BYTES+1]!==255||
+     new TextDecoder().decode(bytes.subarray(0,20)).startsWith('Ham-Rx/BF-F8HP-Pro/'))return null;
+  const image=readUv32ChirpImage(bytes);
+  names=decodeUv32BankNames(image,0x8280).map(z=>z.name);
+  slots=uv32ChannelList(image).map((c,i)=>{
+   if(!c.rxFreq)return c;
+   const {uv32Record:b,...fields}=c,flags=b[15],tail=suffix(image,i*32);
+   const name=tail?String.fromCharCode(...b.subarray(20))+tail:c.name;
+   return {...fields,name,signalGroup:b[12],pttid:b[13],busyLock:flags>>3&1,sqMode:flags>>4&3,fhss:flags&1};
+  });
+ }
+ const rows=[],channels=[],notes=['Only channels and occupied zone names are imported. Replace keeps UV-32 slot numbers. Append fills available positions.'];
+ const zones=names.map((name,z)=>{
+  if(!slots.slice(z*100,z*100+100).some(c=>c.rxFreq))return '';
+  if(!name)return 'Zone '+(z+1);
+  try{if(!name.includes('�')&&nameSize(name).bytes<=12)return name;}catch{/* report fallback in the preview */}
+  notes.push('Bank '+(z+1)+' has an unsupported name. Using Zone '+(z+1)+'.');
+  return 'Zone '+(z+1);
+ });
+ for(const [i,c] of slots.entries()){
+  if(!c.rxFreq)continue;
+  const z=Math.floor(i/100),sourceZone=zones[z];
+  const row={line:i+1,sourceName:c.name,notes:[sourceZone+' · CH '+(i%100+1)]};
+  try{
+   // The shared preview uses UV-32 order (High/Low/Medium). Convert only
+   // for BF validation here. The workspace converts again when applying.
+   const valid=normalizeChannel({...c,txPower:[0,2,1][c.txPower]});
+   row.channel={...valid,txPower:c.txPower,sourceZone,sourceSlot:i+1,sourceMemberOrder:i%100};
+   channels.push(row.channel);
+  }catch(e){row.channel=null;row.error=e.message;}
+  rows.push(row);
+ }
+ return {kind:'csv',format:dat?'UV-32 CPS DAT':'UV-32 CHIRP image',rows,channels,notes,emptyRows:1000-rows.length};
 }
 export function exactPlacement(channels){
  const slots=channels.map(c=>c.sourceSlot),zones=new Map();

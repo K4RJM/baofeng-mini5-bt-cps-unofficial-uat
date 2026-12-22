@@ -4,6 +4,15 @@ import {readUv32Dat,writeUv32Dat} from '../scripts/uv32-dat.mjs';
 import {applyUv32Dat,updateUv32Dat} from '../scripts/uv32-dat-image.mjs';
 import {editUv32Channel} from '../scripts/uat-uv32-edit.mjs';
 
+import {uv32Source} from '../scripts/f8hp-files.mjs';
+test('BF-F8HP Pro recognizes UV-32 factory DAT and validates the model',()=>{
+ const doc=fixture();
+ const data=uv32Source('channels.dat',writeUv32Dat(doc));
+ assert.equal(data.channels.at(-1).sourceSlot,1000);
+ assert.equal(data.channels.at(-1).sourceZone,'Zone 10');
+ doc.root.model='UV17PRO';
+ assert.throws(()=>uv32Source('channels.dat',writeUv32Dat(doc)),/UV32PRO/);
+});
 const prefix='BF_H802_CPS.';
 function fixture(){
  const schemas=[];
