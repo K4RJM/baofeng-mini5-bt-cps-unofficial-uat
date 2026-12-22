@@ -67,7 +67,7 @@ export function nativeRows(rows,areaName){
 // Leave native files to the existing model and checksum checks.
 export function uv32Source(filename,bytes){
  const dat=/\.dat$/i.test(filename);
- let slots,names;
+ let slots,names,extensions=0;
  if(dat){
   if(!new TextDecoder().decode(bytes.subarray(0,130)).includes('BF-UVs CPS, Version=1.0.0.0,'))return null;
   const {root}=readUv32Dat(bytes);
@@ -81,11 +81,14 @@ export function uv32Source(filename,bytes){
   slots=uv32ChannelList(image).map((c,i)=>{
    if(!c.rxFreq)return c;
    const {uv32Record:b,...fields}=c,flags=b[15],tail=suffix(image,i*32);
+   if(tail)extensions++;
    const name=tail?String.fromCharCode(...b.subarray(20))+tail:c.name;
    return {...fields,name,signalGroup:b[12],pttid:b[13],busyLock:flags>>3&1,sqMode:flags>>4&3,fhss:flags&1};
   });
  }
  const rows=[],channels=[],notes=['Only channels and occupied zone names are imported. Replace keeps UV-32 slot numbers. Append fills available positions.'];
+ if(!dat)notes.unshift(extensions?'Classic name extensions found on '+extensions+' channels.':
+  'This IMG contains only 12-byte name fields. For longer names, export a Ham-Rx IMG from the UV-32 workspace with the full names.');
  const zones=names.map((name,z)=>{
   if(!slots.slice(z*100,z*100+100).some(c=>c.rxFreq))return '';
   if(!name)return 'Zone '+(z+1);

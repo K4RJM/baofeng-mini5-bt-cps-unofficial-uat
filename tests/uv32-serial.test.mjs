@@ -60,3 +60,15 @@ test('UV-32 full cable read covers all CHIRP regions without writes',async()=>{
  assert.equal(trace.at(-1).hex.slice(0,8),'52d00040');
  assert.equal(f.closed,true);
 });
+
+test('UV-32 distinguishes a busy cable from a handshake failure',async()=>{
+ const f=fakePort();
+ f.port.open=async()=>{throw Error('Access denied');};
+ await assert.rejects(readUv32SerialImage(f.port),error=>{
+  assert.match(error.message,/Could not open the UV-32 port.*Access denied/);
+  assert.equal(error.uv32ReadReport.stage,'opening');
+  assert.equal(error.uv32ReadReport.memoryWrites,0);return true;
+ });
+ assert.equal(f.writes.length,0);
+ assert.equal(f.closed,false);
+});

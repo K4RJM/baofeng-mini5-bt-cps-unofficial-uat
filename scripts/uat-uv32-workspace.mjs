@@ -185,7 +185,7 @@ export function createUv32Workspace({document:d,select,getCapture,onEdit,onUndo,
   const input=el('input');input.type='search';input.id='uv32ChannelSearch';input.placeholder='Search name, frequency, channel';input.setAttribute('aria-label','Search UV-32 channels');input.value=search;input.oninput=()=>{search=input.value;page=0;renderChannelsOnly();};controls.append(input);
   const emptyLabel=el('label','check'),checkbox=el('input');checkbox.type='checkbox';checkbox.checked=showEmpty;checkbox.onchange=()=>{showEmpty=checkbox.checked;page=0;renderChannelsOnly();};emptyLabel.append(checkbox,'Show empty slots');controls.append(emptyLabel);
   nameChoice(d,controls,capture,render);toolbar.append(controls);
-  if(capture?.hasClassicNames)card.append(el('p','muted','Write Cable keeps Classic names. Stock DAT and CHIRP exports use the first 12 characters.'));
+  if(capture?.hasClassicNames)card.append(el('p','muted','Export Ham-Rx .img keeps Classic names up to 16 characters. Stock IMG and CPS DAT copies keep the first 12.'));
   if(excess){
    const review=button('Review '+excess+' extra channel'+(excess===1?'':'s'),()=>goBank(11));
    review.title='Remove '+excess+' before writing. The radio holds 1,000 channels.';toolbar.append(review);

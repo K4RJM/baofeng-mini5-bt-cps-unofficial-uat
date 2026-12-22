@@ -130,7 +130,7 @@ export const verifyChannels=(io,root,progress=()=>{},expected=null)=>session(io,
  return {populated,version,legacy};
 });
 
-export async function program(io,{root,baseline,review,progress=()=>{}}){
+export async function program(io,{root,baseline,saveOriginal=()=>{},progress=()=>{}}){
  return session(io,async()=>{
   const before=await readBlocks(io,addresses,'Checking radio',progress);
   if(baseline&&regions.some(a=>!same(before,baseline,a,length(a))))throw Error('Radio data has changed. Save your edits as DAT and read the radio again.');
@@ -158,7 +158,9 @@ export async function program(io,{root,baseline,review,progress=()=>{}}){
   }
   const areas=[...new Set(changed.map(a=>a<0x8000?'Channels':a===0x8000?'VFOs':a<0xa000?'Radio settings':a===0xa000?'DTMF':'Zones'))];
   const summary={added,removed,updated,edits,areas,migrated,populated,version};
-  if(!await review({before,...summary}))return {cancelled:true};
+  // Keep an in-memory recovery image until the radio has exited programming.
+  // No modal prompts or file pickers while the loader is waiting for a frame.
+  saveOriginal(before.slice());
   // Repeat every affected read before sending the first erase-triggering frame.
   const affected=changed.flatMap(blocks);
   const second=await readBlocks(io,affected,'Confirming original data',progress);

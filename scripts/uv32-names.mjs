@@ -18,8 +18,10 @@ export function suffix(image,at){
  }
  return result;
 }
-export function withNames(report,image){
- if(!supportsNames(report)||!image||!report.preview)return report;
+// An IMG can contain Classic suffixes even with no radio connected.
+// Showing them must not confer cable write or firmware capabilities.
+export function withNames(report,image,{fileImage=false}={}){
+ if(!report?.preview||!image||(!supportsNames(report)&&!fileImage))return report;
  const channels=report.preview.channels.map(row=>{
   const at=(row.number-1)*32,tail=suffix(image,at);
   return tail?{...row,name:String.fromCharCode(...image.subarray(at+20,at+32))+tail}:row;

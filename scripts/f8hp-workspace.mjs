@@ -168,16 +168,18 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   message([status,tag+' · '+count(data.channelList.flat())+' channels loaded.',format,'A · '+mode('A')+' / B · '+mode('B')].filter(Boolean).join(' '));
  }));
  action('CableWrite','↑ Write Cable',()=>{
-  if(!baseline&&!confirm('This is a complete configuration. Empty slots will clear matching radio channels. Read the radio first if you want to keep its settings. Continue to review?'))return;
+  const target=root;
   cable(async io=>{
-   const result=await program(io,{root,baseline,progress,review:async({before,added,edits,removed,areas,migrated,populated,version})=>{
-    original??=before;
-    const copy=await backup(before);
-    if(!confirm('Write BF-F8HP Pro by cable?\n\n'+areas.join(', ')+'\nChannels added '+added+' · changed '+edits+' · deleted '+removed+'\n'+populated+' programmed channels after writing.\nFirmware '+version+(version==='0.54.15'?'':' · Classic 0.54.15 is needed for 16-byte names.')+(migrated?'\n'+migrated+' existing names will move to Classic 16-byte storage.':'')+'\n\nA recovery copy will download. Keep the radio powered on and the cable connected until verification finishes.'))return false;
-    fileTools.save(copy,'BF-F8HP-Pro-before-write.img');return true;
-   }});
-   if(result.cancelled){message('Cancelled · Nothing written.');return;}
-   baseline=result.image;original??=baseline;dirty=false;
+   let result,recovery;
+   try{
+    result=await program(io,{root:target,baseline,progress,saveOriginal:image=>{
+     original??=image;recovery=image;
+    }});
+   }finally{
+    // program() has already sent E. A browser Save As prompt cannot time out the radio.
+    if(recovery)fileTools.save(await backup(recovery),'BF-F8HP-Pro-before-write.img');
+   }
+   baseline=result.image;original??=baseline;dirty=root!==target;
    if(!result.unchanged)lastWrite=result.image.slice();
    source=(result.unchanged?'Radio read':'Cable readback')+' · '+(result.version==='unrecognized'?'Unknown firmware':'V'+result.version);refresh();
    const changed=result.unchanged?0:result.added+result.updated+result.removed;
@@ -441,7 +443,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
     ['Read and program','Power on normally. Close the desktop CPS and use Read Cable in Chrome or Edge. Select the programming cable. Keep the original read backup before editing.'],
     ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Classic V0.54.15 fits up to 16 characters (16 encoded bytes) within 156 pixels. Wide letters use more space. Zone names hold 12 bytes. Install V0.54.15 before writing channel names. Leave TX blank for receive only.'],
     ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. UV-32 CHIRP IMG and CPS DAT open a channel preview. Replace keeps the UV-32 slots and occupied zone names. Save DAT for the complete configuration. BF-F8HP Pro CSV retains channel settings, occupied zone names and slot numbers. After restarting, use Read Cable in this tab to compare with your last write. Verify channels compares with the current workspace. Import your saved DAT to compare after reopening the page.'],
-    ['Write and verify','Review the channel counts and affected areas. Keep the cable attached until readback completes. A new or imported configuration replaces channels and settings, including empty slots.'],
+    ['Write and verify','Write Cable starts when you select the port. Keep the cable attached through verification. A recovery copy of the original data downloads after the session. A new or imported configuration replaces channels and settings, including empty slots.'],
     ['Firmware + fonts','Use Firmware Update for the experimental NRF build. Check the variant instructions before installation. Ordinary cable programming uses normal power-on mode.']
    ])card.append(el('h3',title),el('p',hint));
    return;

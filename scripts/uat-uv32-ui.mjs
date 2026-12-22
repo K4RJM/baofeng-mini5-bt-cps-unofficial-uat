@@ -66,7 +66,7 @@ export function installUv32Reader({radio,run,connect:openLink,message,refresh,re
  const capacityMessage=()=>pending.length?'Remove '+pending.length+' channel'+(pending.length===1?'':'s')+' before writing. The UV-32 holds 1,000.':'';
  const remember=()=>{undo.push({image:editedImage,pending});if(undo.length>30)undo.shift();};
  const currentView=()=>{
-  const display=withNames(preview,editedImage);
+  const display=withNames(preview,editedImage,{fileImage:fileOnly&&!datOnly});
   if(!pending.length||!preview)return display;
   const extra=pending.map(({row},i)=>({...row,number:1001+i}));
   return {...display,overCapacity:pending.length,preview:{...display.preview,channels:display.preview.channels.concat(extra)}};
@@ -142,6 +142,8 @@ export function installUv32Reader({radio,run,connect:openLink,message,refresh,re
   catch(error){note(error.message);}
  };
  (gpsWarning||read).insertAdjacentElement('beforebegin',save);
+ const stockImage=addFileButton('uv32StockImage','↧ Stock .img (12 chars)',save);
+ stockImage.title='CHIRP / stock copy. Long channel names are shortened to 12 characters in this copy only.';
  const backupFile=addFileButton('uv32ReadBackup','↧ Save read backup',view);
  backupFile.onclick=()=>{if(readBackup)exportImage(readBackup,'UV32-programming-'+new Date().toISOString().replace(/[:.]/g,'-')+'.img');};
  const stageImage=(next,keepUndo=true,nextPending=[],bank=1)=>{
@@ -235,13 +237,18 @@ export function installUv32Reader({radio,run,connect:openLink,message,refresh,re
  view.onclick=()=>workspace.render();
  const canExport=()=>!pending.length&&editedImage&&capture?.readout&&!datOnly&&(!channelOnly()||
   (capture.kind==='uv32-channel-read-v1'&&capture.chirpExtras&&readBackup));
- save.onclick=()=>{
+ function saveImage(stock){
   if(!canExport())return;
   try{
    const image=channelOnly()?completeUv32BluetoothImage(editedImage,capture.chirpExtras):editedImage;
-   exportImage(stockCopy(image),'uv32-edited.img');
+   const extended=hasNames(image);
+   exportImage(stock?stockCopy(image):image,stock?'uv32-stock-12.img':'uv32-edited.img');
+   note(stock?'Stock IMG exported with 12-character names. Your workspace retains the full names.':
+    extended?'Ham-Rx IMG exported with Classic names up to 16 characters.':'IMG exported. No Classic name extensions were present.');
   }catch(e){note(e.message);}
- };
+ }
+ save.onclick=()=>saveImage(false);
+ stockImage.onclick=()=>saveImage(true);
  cancel.onclick=()=>{controller?.abort();cancel.disabled=true;note('Stopping UV-32 operation after the current request…');};
  if(bluetooth)read.onclick=()=>run(async()=>{
   controller=new AbortController();note('Reading UV-32 channels…');refresh();
@@ -370,7 +377,11 @@ export function installUv32Reader({radio,run,connect:openLink,message,refresh,re
   cableWrite.disabled=busy||!!pending.length||!!radio.connected||!navigator.serial||!window.isSecureContext||!editedImage||!capture?.readout||channelOnly()||datOnly;
   cableWrite.title=capacityMessage()||'Write the current image by cable.';
   view.disabled=busy||!preview;save.disabled=busy||!canExport();
-  save.title=datOnly?'Open a complete UV-32 CHIRP image or read the radio before exporting a CHIRP image.':'Save a complete UV-32 CHIRP image';
+  const extended=uv&&canExport()&&hasNames(editedImage);
+  stockImage.hidden=!extended;stockImage.disabled=save.disabled;
+  save.textContent=extended?'Export Ham-Rx .img':'Export CHIRP .img';
+  save.title=datOnly?'Open a complete UV-32 CHIRP image or read the radio before exporting a CHIRP image.':
+   extended?'Keep all 16 characters for Ham-Rx, including BF-F8HP Pro imports.':'Save a complete UV-32 CHIRP image';
   cancel.hidden=!controller;cancel.disabled=!controller||controller.signal.aborted;
   if(uv){
    for(const id of ['readRadio','writeRadio','verify'])$(id).disabled=true;
@@ -419,7 +430,7 @@ function installSidebar(d,gpsWarning){
  group('Read radio','readRadio','uatUv32Read',...family('Read'),'readMini5Cable','uatUv32CableRead',...family('CableRead'),'d868Read');
  const write=group('Write radio','writeRadio','uatUv32BluetoothWrite',...family('Write'),'writeMini5Cable','uatUv32CableWrite',...family('CableWrite'),'verify');
  group('File','open','uatUv32Import',...family('Open'),'d868Open','appendChannels','uv32AppendFile',...family('Append'),
-       'save','uv32SaveDat',...family('SaveDat'),'saveImg','uatUv32Save',...family('Save'),'d868Save',
+       'save','uv32SaveDat',...family('SaveDat'),'saveImg','uatUv32Save','uv32StockImage',...family('Save'),'d868Save',
        'backup','uv32ReadBackup',...family('Backup'));
  const firmware=group('Firmware','uv32UatFirmware','f8Firmware');
  const news=d.createElement('a');

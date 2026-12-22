@@ -104,21 +104,27 @@ function radio({corrupt=false,reject=false,badModel=false,wrongStorage=false,ver
 test('BF-F8HP Pro selective write restores sector tails and verifies; no writes for identical data',async()=>{
  const r=radio(),before=await capture(r.io),root=decode(before);
  root.channelList[9][99].rxFreq='146.52000';root.dtmfs.localID='123';root.areaName[9]='New';root.funCfgs.stationID='TEST';
- const result=await program(r.io,{root,baseline:before,review:({added})=>added===1});
+ let recovery;
+ const result=await program(r.io,{root,baseline:before,saveOriginal:image=>{
+  assert.equal(r.writes.length,0);recovery=image;
+ }});
+ assert.equal(result.added,1);assert.deepEqual(recovery,before);
  assert.deepEqual(result.image,r.image);assert.equal(r.exits(),2);
  assert.equal(r.writes.length,193);
  assert.equal(r.image[0x7fe0],42);assert.equal(r.image[0xafff],11);assert.equal(r.image[0xdfff],12);
  assert.equal((await program(r.io,{root})).unchanged,true);
  assert.equal(r.writes.length,193);
 });
-test('BF-F8HP Pro refusal, stale reads, cancellation, bad ACK and mismatched verification',async()=>{
- const root=blank();root.funCfgs.sql=4;const review=()=>true;
- const wrong=radio({badModel:true});await assert.rejects(program(wrong.io,{root,review}),/model/);
- const r=radio();assert.ok((await program(r.io,{root,review:()=>false})).cancelled);
+test('BF-F8HP Pro refusal, stale reads, failed backup, bad ACK and mismatched verification',async()=>{
+ const root=blank();root.funCfgs.sql=4;
+ const wrong=radio({badModel:true});await assert.rejects(program(wrong.io,{root}),/model/);
+ const r=radio();
+ await assert.rejects(program(r.io,{root,saveOriginal:()=>{throw Error('backup failed');}}),/backup failed/);
+ assert.equal(r.writes.length,0);assert.equal(r.exits(),1);
  const baseline=r.image.slice();baseline[0]^=1;
- await assert.rejects(program(r.io,{root,baseline,review}),/changed/);assert.equal(r.writes.length,0);
+ await assert.rejects(program(r.io,{root,baseline}),/changed/);assert.equal(r.writes.length,0);
  for(const options of [{reject:true},{corrupt:true}]){
-  const failed=radio(options);await assert.rejects(program(failed.io,{root,review}),/uncertain/);
+  const failed=radio(options);await assert.rejects(program(failed.io,{root}),/uncertain/);
   assert.deepEqual(failed.writes,[0x9000]);assert.equal(failed.exits(),1);
  }
 });
@@ -177,7 +183,7 @@ test('BF-F8HP Pro CSV preserves sparse channel numbers, tones, scan flags and zo
 test('Read Cable checks the previous write before loading the new radio data',async()=>{
  const r=radio(),root=decode(r.image);
  Object.assign(root.channelList[2][9],{name:'South test',rxFreq:'443.52500'});
- const written=await program(r.io,{root,review:()=>true}),n=r.writes.length;
+ const written=await program(r.io,{root}),n=r.writes.length;
  const check=()=>readRadio(r.io,written.image);
  assert.deepEqual((await check()).comparison,{count:0,first:''});
  const o=209*32;
@@ -212,9 +218,8 @@ test('BF-F8HP Pro migrates legacy names on Classic, compares 1,000 slots and rec
  const legacy=r.image.slice();
  const desired=openDat(saveDat(decode(await restore(await backup(legacy)))));
  for(let i=0;i<37;i++)desired.channelList[0][i].name='New '+i;
- const written=await program(r.io,{root:desired,baseline:legacy,review:plan=>{
-  assert.equal(plan.edits,37);assert.equal(plan.migrated,70);assert.equal(plan.updated,107);return true;
- }});
+ const written=await program(r.io,{root:desired,baseline:legacy});
+ assert.equal(written.edits,37);assert.equal(written.migrated,70);assert.equal(written.updated,107);
  assert.equal(written.populated,107);
  assert.deepEqual(decode(r.image),desired);
  for(let i=0;i<107*32;i+=32){
@@ -228,8 +233,25 @@ test('BF-F8HP Pro migrates legacy names on Classic, compares 1,000 slots and rec
  await assert.rejects(verifyChannels(r.io,desired),/Zone 1, channel 1/);
  assert.equal(n,r.writes.length);
  const bad=radio({wrongStorage:true});
- await assert.rejects(program(bad.io,{root:desired,review:()=>true}),/storage mismatch/);
+ await assert.rejects(program(bad.io,{root:desired}),/storage mismatch/);
  const suspect=await readRadio(bad.io);
  assert.match(suspect.warning,/storage mismatch/);
  assert.deepEqual(suspect.image,bad.image);
+});
+
+import {withNames,stockCopy,editName} from '../scripts/uv32-names.mjs';
+import {limitsKey} from '../scripts/uv32-ranges.mjs';
+test('UV-32 Classic IMG retains full names in the file preview and BF import',()=>{
+ const radio={kind:'uv32-cable-full-read-v1',[limitsKey]:{version:'1.1.124'}};
+ const image=editName(new Uint8Array(UV32_IMAGE_BYTES).fill(255),209,{rx:'443.52500',tx:'448.52500',name:'Palm Beach North'},radio);
+ const preview={preview:{channels:[{number:209,name:'Palm Beach N'}]}};
+ assert.equal(withNames(preview,image,{fileImage:true}).preview.channels[0].name,'Palm Beach North');
+ const read=b=>uv32Source('uv32-edited.img',saveUv32ChirpImage(b));
+ const stock=read(stockCopy(image));
+ assert.equal(stock.channels[0].name,'Palm Beach N');
+ assert.match(stock.notes[0],/12-byte/);
+ const classic=read(image);
+ assert.equal(classic.channels[0].name,'Palm Beach North');
+ assert.equal(classic.channels[0].sourceSlot,209);
+ assert.match(classic.notes[0],/extensions found on 1 /);
 });
