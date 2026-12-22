@@ -37,7 +37,13 @@ const probe=Object.freeze({
   fonts:previous.fonts,
   diagnostic:true
 });
-export const builds=Object.freeze([release,probe,classic17,classic16,classic15,classic14,previous]);
+const readings=Object.freeze({
+  version:'0.54.20',
+  firmware:'6325db072373caff432bc9536cb4956bb03919b16291038942d8b044c7fa71d5',
+  fonts:previous.fonts,
+  diagnostic:true
+});
+export const builds=Object.freeze([release,readings,probe,classic17,classic16,classic15,classic14,previous]);
 const ascii = text => new TextEncoder().encode(text);
 const bytes = (...args) => Uint8Array.of(...args);
 const same = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i]);
