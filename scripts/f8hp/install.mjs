@@ -60,14 +60,14 @@ async function flash(io,image,progress,pause){
   }
   await kdh(io,69,0,bytes());
 }
-async function read(io,address,length){
+export async function read(io,address,length){
   const h=bytes(82,address>>8,address,length);
   await io.write(h);
   const r=await io.take(length+4,2000);
   check(same(r.subarray(0,4),h),'Unexpected readback address. Stopped.');
   return r.slice(4);
 }
-async function enter(io,afterFlash,progress,pause){
+export async function enter(io,afterFlash,progress,pause){
   const count=afterFlash?30:1;
   if(afterFlash){
     progress('Firmware acknowledged. If the radio stays in update mode, power it off and on normally now. Leave the cable connected.',.35);
@@ -85,9 +85,9 @@ async function enter(io,afterFlash,progress,pause){
   }
   await io.write(ascii('F'));
   const bands=await io.take(16,2000);
-  check(same(bands,bytes(1,54,1,116,4,0,5,32,2,0,2,96,0,3,80,3)),'Unrecognized BF-F8HP Pro band profile. No font write.');
+  check(same(bands,bytes(1,54,1,116,4,0,5,32,2,0,2,96,0,3,80,3)),'Unrecognized BF-F8HP Pro band profile. Nothing written.');
   await io.write(ascii('M'));
-  check(same(await io.take(6,2000),ascii('5RTECH')),'Unexpected radio model. No font write.');
+  check(same(await io.take(6,2000),ascii('5RTECH')),'Unexpected radio model. Nothing written.');
   await io.write(bytes(83,69,78,68,18,13,10,10,16,3,13,2,17,12,18,10,17,6,4,14,2,9,13,0,0));
   check((await io.take(1,2000))[0]===6,'Radio declined programming mode.');
 }

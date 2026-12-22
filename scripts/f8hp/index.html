@@ -16,7 +16,7 @@ button:hover{filter:brightness(1.08)}button[disabled]{opacity:.55;cursor:wait}
 progress{width:100%;height:14px;accent-color:#64e6c2}output{display:block;margin-top:10px;color:#ace1ff}
 details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eeff;background:#264664}footer{margin-bottom:30px}
 </style></head><body><main>
-<header><strong>Ham-<b>Rx</b> &nbsp; / &nbsp; UAT</strong><a href="/ham-rx-uat/">Back to programmer</a></header>
+<header><strong>Ham-<b>Rx</b> &nbsp; / &nbsp; UAT</strong><a href="/ham-rx-uat/?radio=bff8hppro">Back to programmer</a></header>
 <h1>BF-F8HP Pro <b>NRF</b></h1>
 <p>Classic V0.54.13 &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
 <aside><strong>Experimental · NRF only</strong> — Verify that Radio Info shows NRF. The bootloader cannot distinguish NRFB. Using the wrong build can leave the radio unusable. This build has passed simulation only.</aside>
@@ -33,7 +33,7 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <progress max="1" value="0" aria-label="Installation progress"></progress>
 <output role="status" aria-live="polite"></output>
 </section>
-<footer>Use desktop Chrome or Edge with Web Serial. Firmware blocks are acknowledged by the loader. Fonts are read back and verified. Nothing from the radio is uploaded. <a href="./Arimo-OFL.txt">Font license</a> · <a href="https://github.com/K4RJM/baofeng-mini5-bt-cps-unofficial-uat/tree/main/scripts/f8hp">Installer source</a></footer>
+<footer>Use desktop Chrome or Edge with Web Serial. Firmware blocks are acknowledged by the loader. Fonts are read back and verified. Nothing from the radio is uploaded. <a href="./Arimo-OFL.txt">Font license</a></footer>
 </main><script type="module">
 import {install,validate,release} from './install.mjs';
 import {withCable} from './serial.mjs';
@@ -41,6 +41,8 @@ const $=s=>document.querySelector(s);
 const buttons=document.querySelectorAll('button');
 const output=$('output');
 let busy=false,ready=false,firmware,fonts;
+window.isInstalling=()=>busy;
+if(window.parent!==window)document.querySelector('header a').hidden=true;
 function lock(){for(const button of buttons)button.disabled=busy||!ready;}
 function progress(label,n){
   $('#step').textContent=label;

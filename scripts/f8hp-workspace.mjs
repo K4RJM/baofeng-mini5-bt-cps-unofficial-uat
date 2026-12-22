@@ -1,0 +1,356 @@
+import {blank,emptyChannel,normalizeChannel,openDat,saveDat,encode,decode,frequency} from './f8hp-codec.mjs';
+import {channelFields,vfoFields,scanFields,settings,datExtras,dtmfFields} from './f8hp-fields.mjs';
+import {tones} from './f8hp-schema.mjs';
+import {withCable} from './f8hp/serial.mjs';
+import {program,capture,backup,restore} from './f8hp-cable.mjs';
+import {planBankedImport} from './uv32-files.mjs';
+
+const $=id=>document.getElementById(id);
+function el(tag,text,cls){
+ const n=document.createElement(tag);
+ if(text!==undefined)n.textContent=text;
+ if(cls)n.className=cls;
+ return n;
+}
+function button(text,fn,cls){
+ const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;
+}
+function select(items,value,label){
+ const s=el('select');s.setAttribute('aria-label',label);
+ for(const [id,text] of Object.entries(items))s.add(new Option(text,id));
+ if(!Object.hasOwn(items,value))s.add(new Option('Stored value '+value,value));
+ s.value=String(value);return s;
+}
+const tabs=['Channels','Zones','Radio','Display & audio','Keys & GPS','VFO A / B','DTMF','Radio & help'];
+const count=rows=>rows.filter(c=>c.rxFreq).length;
+const pad=i=>String(i+1).padStart(3,'0');
+const swapPower=n=>[0,2,1][n];
+const originalName='BF-F8HP-Pro-original.img';
+const allFF=new Uint8Array(65536).fill(255);
+
+function install(){
+ const dialog=el('dialog'),frame=el('iframe');
+ const url=new URL('./f8hp/',import.meta.url);url.search=new URL(import.meta.url).search;
+ frame.title='BF-F8HP Pro · Firmware and font installer';frame.src=url.href;
+ frame.style.cssText='width:100%;height:76dvh;display:block;border:none';
+ dialog.style.cssText='width:min(860px,96vw);padding:0;max-height:96dvh';
+ dialog.setAttribute('aria-label',frame.title);
+ const busy=()=>frame.contentWindow?.isInstalling?.();
+ const bar=el('div',undefined,'toolbar');bar.style.cssText='padding:8px 14px;margin:0;justify-content:space-between';
+ const title=el('strong','BF-F8HP Pro · Firmware Update');
+ bar.append(title,button('Close',()=>dialog.requestClose?dialog.requestClose():busy()?null:dialog.close()));
+ dialog.append(bar,frame);document.body.append(dialog);
+ dialog.oncancel=e=>{if(busy()){e.preventDefault();title.textContent='Wait for the installer to finish before closing.';}};
+ dialog.onclose=()=>dialog.remove();dialog.showModal();
+}
+
+function csv(r){
+ const quote=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replaceAll('"','""')+'"';
+ const rows=[['Zone','Channel','Name','RX MHz','TX MHz','RX Tone','TX Tone','Power','Mode','Scan']];
+ r.channelList.forEach((rowsInZone,z)=>rowsInZone.forEach((c,i)=>{
+  if(c.rxFreq)rows.push([r.areaName[z]||'Zone '+(z+1),i+1,c.name,c.rxFreq,c.txFreq||'OFF',c.strRxCtsDcs,c.strTxCtsDcs,
+   ['High','Medium','Low'][c.txPower],c.bandwide?'NFM':'FM',c.scanAdd?'Yes':'No']);
+ }));
+ return rows.map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n';
+}
+async function readFile(file){
+ if(file.size>2000000)throw Error('File exceeds the BF-F8HP Pro file size limit.');
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ if(/\.dat$/i.test(file.name))return openDat(bytes);
+ return decode(await restore(bytes));
+}
+function importChannels(fileTools,root,zone,replace,apply,initialFile){
+ const common=c=>({...c,txPower:swapPower(c.txPower)});
+ const current={channelList:[root.channelList.flat().map(common)]};
+ const key=c=>JSON.stringify(channelFields.map(([k])=>c[k]));
+ fileTools.openChannelAppend({
+  mode:replace?'replace':'append',initialFile,capacity:1000,getData:()=>current,
+  bankImport:{label:'Zone',start:zone+1,plan:(now,list,prefs)=>{
+   const plan=planBankedImport(now,list,prefs,{zones:10,per:100,label:'Zone',key});
+   if(plan.overflow){plan.summary='';plan.error='Select '+plan.overflow+' fewer channels to fit the available slots.';}
+   return plan;
+  }},
+  readFile:async(file,prefs)=>{
+   if(!file.zoneFiles&&/\.(dat|img)$/i.test(file.name)){
+    const source=await readFile(file);
+    const channels=source.channelList.flatMap((rows,z)=>rows.flatMap((c,i)=>c.rxFreq?[{...common(c),sourceZone:source.areaName[z],sourceMemberOrder:i}]:[]));
+    return {kind:'csv',format:'BF-F8HP Pro',channels,rows:channels.map((channel,i)=>({line:i+1,sourceName:channel.name,channel,notes:[]})),emptyRows:0,notes:['Radio settings are preserved.']};
+   }
+   const target={...prefs,model:'BF-F8HP Pro',charset:[[32,126,1]],validateFrequency:value=>{
+    try{frequency(value);return '';}catch(e){return e.message;}
+   }};
+   return file.zoneFiles?fileTools.readZoneFiles(file.zoneFiles,target):fileTools.readChannelFile(file,target);
+  },
+  onApply:(_,plan)=>{
+   const next=structuredClone(root);
+   if(replace)next.channelList=blank().channelList;
+   plan.slots.forEach((slot,i)=>{
+    const c=common(plan.channels[i]),row=emptyChannel();
+    for(const [k] of channelFields)if(c[k]!==undefined)row[k]=c[k];
+    next.channelList[Math.floor((slot-1)/100)][(slot-1)%100]=normalizeChannel(row);
+   });
+   apply(next,Math.floor((plan.slots[0]-1)/100));
+  }
+ });
+}
+
+export function createF8Workspace({run,refresh,message,fileTools}){
+ let root=blank(),source='New configuration',baseline=null,original=null,active=false,dirty=false;
+ let tab=tabs[0],zone=0,query='',empty=false,history=[],card;
+ const controls=[],input=el('input');
+ const style=el('style');
+ style.textContent='.f8-grid{display:grid;gap:12px 16px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}.f8-grid label{display:grid;gap:4px;min-width:0;font-weight:500;font-size:13px}.f8-grid input,.f8-grid select{width:100%;min-width:0}.f8-panel h3{margin:12px 0}.f8-panel .toolbar>label{display:flex;align-items:center;gap:5px}.f8-panel .toolbar{display:flex;justify-content:flex-start;gap:8px;align-items:center;flex-wrap:wrap}.f8-panel .f8-zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:5px;margin-bottom:10px}.f8-zones button{padding:6px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.f8-zones small{display:block;opacity:.84}.f8-panel td,.f8-panel th{white-space:nowrap}.f8-panel td button{padding:3px 8px}.f8-panel .f8-empty{text-align:center;padding:28px 8px}.f8-panel .f8-empty p{margin:6px 0 14px}.f8-panel dialog{width:min(760px,95vw)}.f8-panel .f8-footer{margin:14px 0 0;justify-content:flex-end}.f8-panel .f8-error{color:var(--danger,#c33434)}';
+ document.head.append(style);
+ const update=()=>{render();refresh();};
+ const reset=()=>{tab=tabs[0];zone=0;query='';empty=false;};
+ function load(data,name,read=null){
+  root=data;source=name;baseline=read;original=read;dirty=false;history=[];reset();update();
+  message(name+' · '+count(root.channelList.flat())+' channels loaded.');
+ }
+ function commit(next,redraw=true){
+  encode(allFF,next,root);
+  history.push(root);if(history.length>30)history.shift();
+  root=next;dirty=true;
+  if(redraw)update();else refresh();
+  message('Workspace changed · Save a DAT or write by cable.');
+ }
+ function action(id,label,fn){
+  const b=button(label,fn);b.id='f8'+id;b.hidden=true;controls.push(b);
+  $('uatUv32Import').before(b);return b;
+ }
+ function progress(label,n,total){
+  $('progress').max=100;$('progress').value=n*100/total;
+  if(n===total||n%8===1)message(label+' · '+n+' / '+total);
+ }
+ function cable(fn){
+  return run(async()=>{
+   if(!navigator.serial||!window.isSecureContext)throw Error('Use Chrome or Edge with Web Serial and a USB programming cable.');
+   const port=await navigator.serial.requestPort();
+   const warn=e=>{e.preventDefault();e.returnValue='';};
+   window.addEventListener('beforeunload',warn);
+   try{return await withCable(port,async io=>{
+    window.dispatchEvent(new Event('hamrx-cable-open'));
+    return fn(io);
+   });}finally{window.removeEventListener('beforeunload',warn);window.dispatchEvent(new Event('hamrx-cable-close'));}
+  });
+ }
+ const discard=()=>!dirty||confirm('Replace unsaved workspace edits?');
+ const read=action('CableRead','↓ Read Cable',()=>discard()&&cable(async io=>{
+  const image=await capture(io,progress);
+  load(decode(image),'Radio read',image);
+ }));
+ action('CableWrite','↑ Write Cable',()=>{
+  if(!baseline&&!confirm('This is a complete configuration. Empty slots will clear matching radio channels. Read the radio first if you want to keep its settings. Continue to review?'))return;
+  cable(async io=>{
+   const result=await program(io,{root,baseline,progress,review:async({before,added,updated,removed,areas})=>{
+    original??=before;
+    const copy=await backup(before);
+    if(!confirm('Write BF-F8HP Pro by cable?\n\n'+areas.join(', ')+'\nChannels added '+added+' · changed '+updated+' · deleted '+removed+'\n\nA recovery copy will download. Keep the radio powered on and the cable connected until verification finishes.'))return false;
+    fileTools.save(copy,'BF-F8HP-Pro-before-write.img');return true;
+   }});
+   if(result.cancelled){message('Cancelled · Nothing written.');return;}
+   baseline=result.image;original??=baseline;dirty=false;source='Verified radio';refresh();
+   message(result.unchanged?'The radio already matches the workspace.':'Verified '+result.blocks+' written blocks. Restart the radio normally.');
+  });
+ });
+ input.type='file';input.hidden=true;input.accept='.dat,.img,.csv,.tsv,.hmk,.rdt';document.body.append(input);
+ function channels(replace,file){
+  importChannels(fileTools,root,zone,replace,(next,z)=>{reset();zone=z;commit(next);},file);
+ }
+ input.onchange=()=>{
+  const file=input.files?.[0];input.value='';if(!file)return;
+  if(!/\.(dat|img)$/i.test(file.name))return channels(true,file);
+  if(discard())run(async()=>load(await readFile(file),file.name));
+ };
+ action('Open','↥ Import file',()=>input.click());
+ action('Append','＋ Append channels',()=>channels(false));
+ action('SaveDat','↧ Save CPS .dat',()=>run(async()=>{
+  fileTools.save(saveDat(root),'BF-F8HP-Pro.dat');dirty=false;message('BF-F8HP Pro DAT exported.');
+ }));
+ action('Save','↧ Export channels CSV',()=>fileTools.save(csv(root),'BF-F8HP-Pro.csv','text/csv;charset=utf-8'));
+ const saveOriginal=action('Backup','↧ Save original read backup',()=>run(async()=>fileTools.save(await backup(original),originalName)));
+ action('Firmware','Firmware + fonts',install);
+
+ function grid(parent,heading){
+  if(heading)parent.append(el('h3',heading));
+  const g=el('div',undefined,'f8-grid');parent.append(g);return g;
+ }
+ function control(g,target,[key,label,choices],onEdit){
+  let lastValue=target[key]??'';
+  const l=el('label',label),value=lastValue;
+  let input;
+  if(typeof choices==='number'){
+   input=el('input');input.value=value;input.maxLength=choices;
+  }else input=select(choices===tones?Object.fromEntries(tones.map(t=>[t,t])):choices,value,label);
+  input.name=String(key);
+  const read=()=>input.tagName==='SELECT'&&choices!==tones?Number(input.value):input.value;
+  input.oninput=()=>input.setCustomValidity('');
+  if(onEdit)input.onchange=()=>{
+   try{onEdit(read());lastValue=input.value;}
+   catch(e){input.value=lastValue;message(e.message);alert(e.message);}
+  };
+  l.append(input);g.append(l);
+  return read;
+ }
+ function fields(group,path,defs){
+  const at=r=>path.reduce((x,k)=>x[k],r);
+  for(const f of defs)control(group,at(root),f,value=>{
+   const next=structuredClone(root),k=f[0];
+   if(/Freq$/.test(k))value=frequency(value);
+   if(/Offset$/.test(k)&&/^\d{1,3}(\.\d{1,4})?$/.test(value))value=Number(value).toFixed(4).padStart(8,'0');
+   at(next)[k]=value;commit(next,false);
+  });
+ }
+ function edit(i){
+  const c=root.channelList[zone][i],dialog=el('dialog'),form=el('form');
+  const g=grid(form,(c.rxFreq?'Edit':'Add')+' channel '+pad(i)+' · '+root.areaName[zone]);
+  const read=channelFields.map(f=>[f[0],control(g,c,f)]);
+  const error=el('p','','f8-error');error.role='alert';
+  const footer=el('div',undefined,'toolbar f8-footer');
+  const save=el('button','Apply channel','primary');save.type='submit';
+  if(c.rxFreq)footer.append(button('Delete',()=>{
+   if(!confirm('Clear channel '+pad(i)+' from the workspace?'))return;
+   const next=structuredClone(root);next.channelList[zone][i]=emptyChannel();dialog.close();commit(next);
+  }));
+  footer.append(button('Cancel',()=>dialog.close()),save);
+  form.append(error,footer);dialog.append(form);card.append(dialog);
+  form.onsubmit=e=>{
+   e.preventDefault();
+   try{
+    const next=structuredClone(root);
+    next.channelList[zone][i]=normalizeChannel({...c,...Object.fromEntries(read.map(([k,get])=>[k,get()]))});
+    query='';commit(next);
+   }catch(e){error.textContent=e.message;}
+  };
+  dialog.onclose=()=>dialog.remove();dialog.showModal();
+ }
+ function relocate(i){
+  const dialog=el('dialog'),g=grid(dialog,'Channel '+pad(i)+' · '+root.channelList[zone][i].name);
+  const dest=select(root.areaName.map((s,j)=>(j+1)+' · '+s),zone,'Destination zone');
+  const slot=el('select');slot.setAttribute('aria-label','Destination channel');
+  dest.onchange=()=>{
+   const list=root.channelList[+dest.value];slot.replaceChildren();
+   list.forEach((c,k)=>{if(!c.rxFreq)slot.add(new Option(pad(k)+' · Empty',k));});
+   if(!slot.length)slot.add(new Option('Zone full',''));
+  };
+  dest.onchange();g.append(dest,slot);
+  function place(move){
+   if(slot.value===''){alert('Choose a zone with an empty channel.');return;}
+   const next=structuredClone(root);
+   next.channelList[+dest.value][+slot.value]=structuredClone(root.channelList[zone][i]);
+   if(move)next.channelList[zone][i]=emptyChannel();
+   zone=+dest.value;query='';commit(next);
+  }
+  const bar=el('div',undefined,'toolbar f8-footer');
+  bar.append(button('Cancel',()=>dialog.close()),button('Copy',()=>place(false)),button('Move',()=>place(true),'primary'));
+  dialog.append(bar);card.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+ }
+ function renderChannels(){
+  const bar=el('div',undefined,'toolbar'),zones=el('div',undefined,'f8-zones'),list=root.channelList[zone];
+  root.areaName.forEach((name,i)=>{
+   const b=button(name||'Zone '+(i+1),()=>{zone=i;query='';render();},i===zone?'primary':'');
+   b.title=name;b.setAttribute('aria-pressed',String(i===zone));b.append(el('small','Z'+(i+1)+' · '+count(root.channelList[i])+'/100'));zones.append(b);
+  });
+  const search=el('input');search.type='search';search.value=query;search.placeholder='Find in zone';search.setAttribute('aria-label',search.placeholder);
+  const first=list.findIndex(c=>!c.rxFreq);
+  const add=()=>first<0?message('Zone full · Choose another zone.'):edit(first);
+  const check=el('input'),label=el('label');check.type='checkbox';check.checked=empty;label.append(check,' Show empty');
+  bar.append(search,label,button('＋ Add channel',add,'primary'),button('Manage zones',()=>show('Zones')),button('Replace channels',()=>channels(true)),undoButton());
+  const wrap=el('div',undefined,'table-wrap');wrap.style.cssText='overflow:auto;min-height:0;flex:1';
+  const table=el('table'),head=table.createTHead().insertRow(),tbody=table.createTBody();
+  for(const s of ['CH','Name','RX MHz','TX MHz','RX tone','TX tone','Power','Mode','Scan','Actions'])head.append(el('th',s));
+  const hint=el('div',undefined,'f8-empty');
+  wrap.append(table,hint);card.append(zones,bar,wrap);
+  function rows(){
+   tbody.replaceChildren();hint.replaceChildren();
+   list.forEach((c,i)=>{
+    if(!empty&&!c.rxFreq)return;
+    if(![pad(i),c.name,c.rxFreq,c.txFreq].join(' ').toLowerCase().includes(query.toLowerCase().trim()))return;
+    const tr=tbody.insertRow();tr.insertCell().textContent=pad(i);
+    if(c.rxFreq){
+     for(const value of [c.name||'—',c.rxFreq,c.txFreq||'RX only',c.strRxCtsDcs,c.strTxCtsDcs,['High','Med','Low'][c.txPower],c.bandwide?'NFM':'FM',c.scanAdd?'Yes':'No'])tr.insertCell().textContent=value;
+    }else{const cell=tr.insertCell();cell.colSpan=8;cell.textContent='Empty';}
+    const actions=tr.insertCell();actions.append(button(c.rxFreq?'Edit':'Add',()=>edit(i)));
+    if(c.rxFreq)actions.append(' ',button('Copy / move',()=>relocate(i)));
+   });
+   hint.hidden=!!tbody.rows.length;
+   if(!hint.hidden)hint.append(el('h3',query?'No matching channels':(root.areaName[zone]||'This zone')+' is empty'),
+    el('p','Read by cable, import a file or add a channel.'),button('↓ Read Cable',()=>read.click()),' ',button('↥ Import file',()=>input.click()));
+  }
+  search.oninput=()=>{query=search.value;rows();};check.onchange=()=>{empty=check.checked;rows();};rows();
+ }
+ function undoButton(){
+  const b=button('Undo',()=>{if(history.length){root=history.pop();dirty=true;update();message('Last change undone.');}});
+  b.id='f8Undo';b.disabled=!history.length;return b;
+ }
+ function show(s){tab=s;render();}
+ function render(){
+  if(!active)return;
+  $('brandTitle').textContent='BTECH BF-F8HP Pro';
+  document.documentElement.dataset.screen=tab==='Channels'?'channels':'other';
+  $('tabs').replaceChildren(...tabs.map(s=>{
+   const b=button(s,()=>show(s));if(tab===s){b.classList.add('active');b.setAttribute('aria-current','page');}return b;
+  }));
+  $('pageTitle').textContent=tab;
+  $('pageDescription').textContent=tab==='Channels'?count(root.channelList.flat())+' / 1,000 channels · 10 zones':'BF-F8HP Pro · 5RTECH';
+  card=el('section',undefined,'card f8-panel'+(tab==='Channels'?' channel-card':''));
+  $('content').replaceChildren(card);
+  if(tab==='Channels'){renderChannels();return;}
+  if(tab==='Radio & help'){
+   for(const [title,hint] of [
+    ['Read and program','Power on normally. Close the desktop CPS and use Read Cable in Chrome or Edge. Select the programming cable. Keep the original read backup before editing.'],
+    ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Channel names and zone names hold 12 encoded bytes. Leave TX blank for receive only.'],
+    ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. Save DAT for the complete configuration. CSV exports common analog channel fields only.'],
+    ['Write and verify','Review the channel counts and affected areas. Keep the cable attached until readback completes. A new or imported configuration replaces channels and settings, including empty slots.'],
+    ['Firmware + fonts','Use Firmware Update for the experimental NRF build. Check the variant instructions before installation. Ordinary cable programming uses normal power-on mode.']
+   ])card.append(el('h3',title),el('p',hint));
+   return;
+  }
+  const bar=el('div',undefined,'toolbar');
+  bar.append(el('span','Changes apply when you leave a field.','muted'),undoButton());card.append(bar);
+  if(settings[tab])fields(grid(card),['funCfgs'],settings[tab]);
+  if(tab==='Radio'){
+   const detail=el('details');detail.append(el('summary','DAT only · stored in files, outside the 5RTECH cable settings'));
+   fields(grid(detail),['funCfgs'],datExtras);card.append(detail);
+  }
+  if(tab==='Zones'){
+   const g=grid(card,'Zone names and linked scan');
+   root.areaName.forEach((name,i)=>{
+    fields(g,['areaName'],[[i,'Zone '+(i+1)+' · '+count(root.channelList[i])+' channels',12]]);
+    fields(g,['linkZone'],[[i,'Zone '+(i+1)+' scan',['Independent','Linked']]]);
+   });
+  }
+  if(tab==='VFO A / B'){
+   for(const side of 'AB')fields(grid(card,'VFO '+side),['vfos'],vfoFields(side));
+   fields(grid(card,'Scan & signaling'),['vfos'],scanFields);
+  }
+  if(tab==='DTMF'){
+   fields(grid(card,'Signaling'),['dtmfs'],dtmfFields);
+   const g=grid(card,'Contacts · 0–9, A–D, * and #');
+   root.dtmfs.group.forEach((_,i)=>{
+    fields(g,['dtmfs','groupName'],[[i,'Contact '+(i+1),10]]);
+    fields(g,['dtmfs','group'],[[i,'Code '+(i+1),5]]);
+   });
+  }
+ }
+ return {
+  select(selected){
+   const image=$('brandRadioImage');
+   if(active&&!selected){image.parentElement.classList.remove('uv32-brand-image');image.src='assets/mini5-blue.png';image.alt='';}
+   active=selected;if(!active)return;
+   image.parentElement.classList.add('uv32-brand-image');
+   image.alt='BF-F8HP Pro';
+   image.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 54"><path fill="#253243" d="M4 0h3v13h8V9h6v4h2v40H2V13h2z"/><path fill="#71849b" d="M5 17h15v6H5zM5 39h15v11H5z"/><path fill="#083657" d="M4 25h17v12H4z"/><path stroke="#7de7fe" stroke-width="2" d="M6 29h13M6 33h9"/><path stroke="#192430" d="M10 39v11m5-11v11M5 43h15M5 47h15"/></svg>');
+   show('Channels');message('BF-F8HP Pro · Read by USB cable or open a CPS file.');
+  },
+  connect:()=>read.click(),help:()=>show('Radio & help'),
+  sync(selected,busy){
+   for(const b of controls){b.hidden=!selected;b.disabled=busy;}
+   if(!selected)return;
+   saveOriginal.disabled=busy||!original;
+   $('sourceTag').textContent=source+(dirty?' · Edited':'');
+   $('linkDot').hidden=true;
+   if($('f8Undo'))$('f8Undo').disabled=busy||!history.length;
+  }
+ };
+}

@@ -119,7 +119,7 @@ function nameFor(value,charset,notes){
 }
 const rt950Family=model=>model==='RT-950 Pro'||model==='BJ-9000';
 function power(value,defaultPower,notes,model){const p=upper(value);if(['HIGH','H'].includes(p))return 0;if(['LOW','L'].includes(p))return 1;
- if((model==='UV-32'||rt950Family(model))&&['MID','MED','MEDIUM','M'].includes(p))return 2;
+ if((model==='UV-32'||model==='BF-F8HP Pro'||rt950Family(model))&&['MID','MED','MEDIUM','M'].includes(p))return 2;
  notes.push((p?'Power “'+value+'” has no exact '+model+' equivalent':'Power not specified')+'; using '+(defaultPower?'Low':'High')+'.');return defaultPower;
 }
 function bandwidth(value,notes){const v=upper(value).replace(/[\s]/g,'');if(['FM','25','25K','25.0KHZ','25KHZ','25000','WIDE'].includes(v))return 0;if(['NFM','FMN','FMNARROW','12.5','12.5K','12.5KHZ','12500','NARROW'].includes(v))return 1;
@@ -206,7 +206,7 @@ function convert(profile,cells,options,charset,defaultPower,model,validateFreque
  if(rt950Family(model)&&upper(mode)==='AM')ch.rxMode='AM';
  ch.name=nameFor(name,charset,notes);ch.strRxCtsDcs=rxTone;ch.strTxCtsDcs=txTone;ch.txPower=power(p,defaultPower,notes,model);ch.bandwide=bandwidth(bw,notes);
  if(['','OFF','0','NO'].includes(upper(scan)))ch.scanAdd=1;else if(['S','SKIP','ON','1','YES','P','PSKIP'].includes(upper(scan)))ch.scanAdd=0;else fail('Unsupported scan setting: '+scan+'.');
- if((model==='UV-32'||rt950Family(model))&&profile.heads){
+ if((model==='UV-32'||model==='BF-F8HP Pro'||rt950Family(model))&&profile.heads){
   const grouping=g('Zone Name')||g('Zone')||g('Bank Name')||g('Bank')||g('Group Name')||(id==='kenwood'?g('Group'):'');
   const number=g('Group No')||(id==='kenwood'?g('Gn'):'');
   if(grouping||number)ch.sourceZone=grouping||'Group '+number;

@@ -42,7 +42,7 @@ export function bindConnectionControl(control,radio,selectedFamily,clearWriteDev
   return toggle.call(control);
  };
 }
-export function installUv32Reader({radio,run,connect:openLink,message,refresh,renderMini5,workspaceStatus,bluetooth,fileTools,createD868Workspace}){
+export function installUv32Reader({radio,run,connect:openLink,message,refresh,renderMini5,workspaceStatus,bluetooth,fileTools,createD868Workspace,createF8Workspace}){
  const d=document,$=id=>d.getElementById(id),select=$('uatProtocol');
  const read=$('uatUv32Read'),cableRead=$('uatUv32CableRead'),cableWrite=$('uatUv32CableWrite'),view=$('uatUv32View'),save=$('uatUv32Save'),cancel=$('uatUv32Cancel'),importButton=$('uatUv32Import'),importInput=$('uatUv32ImportFile'),output=$('uatProtocolResult');
  const bluetoothControls=[read];
@@ -54,6 +54,7 @@ export function installUv32Reader({radio,run,connect:openLink,message,refresh,re
  const imageSettings=new Set(Array.from({length:64},(_,i)=>i));
  const disconnectControl=$('connect');
  const family=new Map(Object.values(rt950Models).map(profile=>[profile.id,createRt950Workspace({run,refresh,message,fileTools,profile})]));
+ if(createF8Workspace)family.set('bff8hppro',createF8Workspace({run,refresh,message,fileTools}));
  if(createD868Workspace)family.set('d868uv',createD868Workspace({run,refresh,message,fileTools}));
  const selectedFamily=()=>family.get(select.value);
  const hasWriteConnection=()=>radio.connected&&writeDevice===radio.device;
@@ -411,7 +412,7 @@ function installSidebar(d,gpsWarning){
   files.before(section);
   return section;
  };
- const family=suffix=>['rt950','bj9000'].map(prefix=>prefix+suffix);
+ const family=suffix=>['rt950','bj9000','f8'].map(prefix=>prefix+suffix);
  group('Workspace','tabs');
  const connection=group('Connection',d.querySelector('.header-connect'),gpsWarning);
  if(gpsWarning)gpsWarning.className='gps-reminder';
@@ -420,7 +421,7 @@ function installSidebar(d,gpsWarning){
  group('File','open','uatUv32Import',...family('Open'),'d868Open','appendChannels','uv32AppendFile',...family('Append'),
        'save','uv32SaveDat',...family('SaveDat'),'saveImg','uatUv32Save',...family('Save'),'d868Save',
        'backup','uv32ReadBackup',...family('Backup'));
- const firmware=group('Firmware','uv32UatFirmware');
+ const firmware=group('Firmware','uv32UatFirmware','f8Firmware');
  const news=d.createElement('a');
  news.href='https://k4rjm.github.io/#articles';
  news.target='_blank';news.rel='noopener';
@@ -448,7 +449,7 @@ function installSidebar(d,gpsWarning){
  window.addEventListener('hamrx-cable-close',()=>{cable=false;showConnection();});
  return (model,busy)=>{
   modelName=model;
-  firmware.hidden=model!=='uv32'||!byId('uv32UatFirmware');
+  firmware.hidden=model==='bff8hppro'?!byId('f8Firmware'):model!=='uv32'||!byId('uv32UatFirmware');
   write.hidden=model==='d868uv';
   help.inert=busy;
   showConnection();

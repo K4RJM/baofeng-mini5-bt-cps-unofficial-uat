@@ -20,8 +20,8 @@ if(!live)html=html.replace('<body>','<body>\n<div role="note" style="padding:4px
 if(live)html=html.replace(/<section class="release-entry"><h3>20\.(?:3[4-9]|4[0-6]|6[6-9]) ·[^<]*<\/h3><p>[^<]*<\/p><\/section>/g,'');
 html=html.replace('href="https://github.com/K4RJM/baofeng-mini5-bt-cps-unofficial" target="_blank"','href="https://github.com/'+repository+'" target="_blank"');
 html=replaceOnce(html,"style.css?v="+base,"style.css?v="+revision);
-const d868Option=live?'':'<option value="d868uv">Ham-Rx AnyTone AT-D868UV</option>';
-const chooser='<div class="radio-picker"><span class="radio-brand-crop"><img id="brandRadioImage" src="assets/mini5-blue.png" width="1254" height="1254" alt=""></span><h1 id="brandTitle">CHOOSE RADIO</h1><select id="uatProtocol" aria-label="Choose radio" autocomplete="off" disabled><option value="" selected disabled>CHOOSE RADIO</option><option value="mini5">Ham-Rx Baofeng Mini-5</option><option value="uv32">Ham-Rx Baofeng UV-32</option><option value="rt950pro">Ham-Rx Radtel RT-950 Pro</option><option value="bj9000">Ham-Rx Bajeton BJ-9000</option>'+d868Option+'</select></div>';
+const wiredOptions=live?'':'<option value="bff8hppro">Ham-Rx BTECH BF-F8HP Pro</option><option value="d868uv">Ham-Rx AnyTone AT-D868UV</option>';
+const chooser='<div class="radio-picker"><span class="radio-brand-crop"><img id="brandRadioImage" src="assets/mini5-blue.png" width="1254" height="1254" alt=""></span><h1 id="brandTitle">CHOOSE RADIO</h1><select id="uatProtocol" aria-label="Choose radio" autocomplete="off" disabled><option value="" selected disabled>CHOOSE RADIO</option><option value="mini5">Ham-Rx Baofeng Mini-5</option><option value="uv32">Ham-Rx Baofeng UV-32</option><option value="rt950pro">Ham-Rx Radtel RT-950 Pro</option><option value="bj9000">Ham-Rx Bajeton BJ-9000</option>'+wiredOptions+'</select></div>';
 const actions='<div class="uat-uv32-actions"><button id="uatUv32Import" type="button" hidden>↥ Open UV-32 capture</button><input id="uatUv32ImportFile" type="file" accept=".json,application/json" hidden><button id="uatUv32Read" type="button" disabled hidden>↓ Read Bluetooth</button><button id="uatUv32CableRead" type="button" disabled hidden>↓ Read Cable</button><button id="uatUv32CableWrite" type="button" disabled hidden>↑ Write Cable</button><button id="uatUv32View" type="button" disabled hidden>View UV-32 read</button><button id="uatUv32Save" type="button" disabled hidden>↧ Save UV-32 capture</button><button id="uatUv32Cancel" type="button" hidden>Cancel operation</button></div>';
 html=replaceOnce(html,'<span class="radio-brand-crop"><img src="assets/mini5-blue.png" width="1254" height="1254" alt="Blue Baofeng MINI-5"></span><div><h1>Ham-Rx Baofeng Mini-5</h1>','<div class="radio-heading">'+chooser);
 html=replaceOnce(html,'<button id="connect" class="primary">','<button id="connect" class="primary" disabled>');
@@ -62,12 +62,11 @@ if(!live){
  await writeFile(dest+'index.html',page);
  await writeFile(dest+'firmware-'+release.firmware+'.bin',fw);
  await writeFile(dest+'fonts-'+release.fonts+'.bin',pack);
- html=replaceOnce(html,'<strong>UAT · DEVELOPMENT</strong>','<strong>UAT · DEVELOPMENT</strong><a href="f8hp/?v='+revision+'" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:700">BF-F8HP Pro · Firmware + fonts ↗</a>');
 }
 await writeFile('dist/index.html',html);
 let app=await readFile('dist/app.mjs','utf8');
 const bluetoothImports="import {captureUv32Channels} from './uat-uv32-read.mjs';\nimport {writeUv32Bluetooth} from './uat-uv32-write.mjs';\n";
-const wiredWorkspace=live?'':"import {createD868Workspace} from './d868uv-workspace.mjs';\n";
+const wiredWorkspace=live?'':"import {createF8Workspace} from './f8hp-workspace.mjs';\nimport {createD868Workspace} from './d868uv-workspace.mjs';\n";
 app=wiredWorkspace+bluetoothImports+"import {installUv32Reader} from './uat-uv32-ui.mjs';\nlet uatUv32Reader;\n"+app;
 
 app=replaceOnce(app,"$('content').inert=busy;$('tabs').inert=busy;","$('content').inert=busy;$('tabs').inert=busy;uatUv32Reader?.sync(busy);");
@@ -75,7 +74,7 @@ app=replaceOnce(app,"$('help').onclick=()=>{tab='Radio & help';render();};","$('
 app+="\n{\n";
 app="import {readUv32ZoneFiles} from './csv-import.mjs';\n"+app;
 app+="const fileTools={save,openChannelAppend,readMiniFile:async file=>/\\.img$/i.test(file.name)?(await readImageFile(file)).data:readDatFile(file,schemas),readZoneFiles:(files,settings)=>readUv32ZoneFiles(files,{options,charset,...settings}),readChannelFile:(file,settings)=>/\\.rdt$/i.test(file.name)?readRdtFile(file,{options,charset,...settings}):readCsvFile(file,{options,charset,...settings})};\n";
-app+="uatUv32Reader=installUv32Reader({radio,run,connect,message,refresh:sync,renderMini5:render,workspaceStatus,fileTools,"+(live?'':'createD868Workspace,')+"bluetooth:{captureUv32Channels,writeUv32Bluetooth}});sync();\n}\n";
+app+="uatUv32Reader=installUv32Reader({radio,run,connect,message,refresh:sync,renderMini5:render,workspaceStatus,fileTools,"+(live?'':'createD868Workspace,createF8Workspace,')+"bluetooth:{captureUv32Channels,writeUv32Bluetooth}});sync();\n}\n";
 app=app.replace(/<li><strong>Save diagnostic report<\/strong>.*?<\/li>/g,'')
  .replace(/<p><a href="docs\/testing-compatibility.html".*?<\/p>/,'')
  .replace('<button id="report">Save diagnostic report</button>','')
@@ -83,7 +82,7 @@ app=app.replace(/<li><strong>Save diagnostic report<\/strong>.*?<\/li>/g,'')
  .replace(/\$\('connectionLog'\)\.textContent=log\.join\(.*?\);/,'')
  .replace(/\$\('report'\)\.onclick=\(\)=>save\(JSON\.stringify\(\{build:[^\r\n]*(?=\r?\n)/,'');
 await writeFile('dist/app.mjs',app);
-const wiredModules=live?[]:['d868uv.mjs','d868uv-workspace.mjs'];
+const wiredModules=live?[]:['f8hp-schema.mjs','f8hp-codec.mjs','f8hp-cable.mjs','f8hp-workspace.mjs','f8hp-fields.mjs','d868uv.mjs','d868uv-workspace.mjs'];
 const bluetoothModules=['uat-protocols.mjs','uat-uv32-read.mjs','uat-uv32-write.mjs'];
 for(const file of [...wiredModules,...bluetoothModules,'cps-nrbf.mjs','rt950-native-defaults.mjs','rt950-native.mjs','rt950-models.mjs','rt950-serial.mjs','rt950-import.mjs','rt950-core.mjs','rt950-channels.mjs','rt950-workspace.mjs','rt950-factory.mjs','rt950-forms.mjs','rt950-help.mjs','rt950-sections.mjs','radio-bookmark.mjs','uv32-codec.mjs','uv32-files.mjs','uv32-dat.mjs','uv32-dat-image.mjs','uat-uv32-image.mjs','uat-uv32-serial.mjs','uat-uv32-capture.mjs','uat-uv32-edit.mjs','uat-uv32-help.mjs','uat-uv32-tones.mjs','uv32-ranges.mjs','uv32-keys.mjs','uv32-names.mjs','uv32-pictures.mjs','uv32-book.mjs','uat-uv32-workspace.mjs','uat-uv32-ui.mjs'])await writeFile('dist/'+file,await readFile('scripts/'+file,'utf8'));
 if(!live){
@@ -113,7 +112,7 @@ if(!live){
  select.addEventListener('change',resetClassic);
  for(const control of [cableRead,read,importButton])control?.addEventListener('click',resetClassic,true);
  const stageImage=`);
- ui=replaceOnce(ui,"group('Firmware','uv32UatFirmware')","group('Firmware Update','uv32UatFirmware')");
+ ui=replaceOnce(ui,"group('Firmware','uv32UatFirmware','f8Firmware')","group('Firmware Update','uv32UatFirmware','f8Firmware')");
  ui=replaceOnce(ui,'readUv32SerialImage(port,{signal:', 'readClassicImage(port,{signal:');
  ui=replaceOnce(ui,'  cableWrite.title=capacityMessage()',`  firmware.hidden=!uv;
   if(radio.connected&&firmware.dataset.state!=='unknown')resetClassic();
@@ -131,5 +130,5 @@ for(const file of [...(await readdir('dist')).filter(name=>name.endsWith('.mjs')
  if(updated!==source)await writeFile(path,updated);
 }
 execFileSync(process.execPath,['--check','dist/app.mjs'],{stdio:'inherit'});
-await writeFile('dist/deployment.json',JSON.stringify({environment,version,sourceSha:sha,repository,protocolProfiles:['mini5','uv32','rt950pro','bj9000',...(live?[]:['d868uv'])]},null,2)+'\n');
+await writeFile('dist/deployment.json',JSON.stringify({environment,version,sourceSha:sha,repository,protocolProfiles:['mini5','uv32','rt950pro','bj9000',...(live?[]:['d868uv','bff8hppro'])]},null,2)+'\n');
 console.log('Packaged '+version+' for '+repository);

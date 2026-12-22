@@ -124,7 +124,11 @@ export function writeCpsDocument({root,schemas},assembly){
   if(value==null){byte(10);return;}
   const id=next++;byte(9);int(id);queue.push({id,value,type,detail});
  };
- const primitive=(value,type)=>{if(type===8)int(value);else if(type===7){checked(Number.isInteger(value)&&value>=-32768&&value<=32767);byte(value);byte(value>>8);}else if(type===5)string(value);else throw Error('Unsupported DAT primitive.');};
+ const primitive=(value,type)=>{if(type===8)int(value);
+  else if(type===1||type===2){
+   checked(Number.isInteger(value)&&value>=0&&value<=(type===1?1:255),'Invalid CPS byte.');
+   byte(value);
+  }else if(type===7){checked(Number.isInteger(value)&&value>=-32768&&value<=32767);byte(value);byte(value>>8);}else if(type===5)string(value);else throw Error('Unsupported DAT primitive.');};
  const extra=(type,detail)=>{if(type===0||type===7)byte(detail);else if(type===4){string(detail[0]);int(2);}};
  function object(id,value){
   const schema=schemas.find(item=>item.name===value.$type);
