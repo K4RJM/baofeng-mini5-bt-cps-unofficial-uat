@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {blank,openDat,saveDat,decode,encode,normalizeChannel,nameSize} from '../scripts/f8hp-codec.mjs';
-import {backup,restore,wire,capture,program,verifyChannels} from '../scripts/f8hp-cable.mjs';
+import {backup,restore,wire,capture,readRadio,program,verifyChannels} from '../scripts/f8hp-cable.mjs';
 import {tones} from '../scripts/f8hp-schema.mjs';
 
 function fixture(){
@@ -76,7 +76,7 @@ test('BF-F8HP Pro backup corruption detection and independent wire vector',async
  file[512]^=1;await assert.rejects(restore(file),/damaged/);
  assert.deepEqual([...wire(Uint8Array.of(1,4,4,3,9,0,0,255,0,69,73,89))],[1,65,77,90,9,0,0,255,0,69,73,89]);
 });
-function radio({corrupt=false,reject=false,badModel=false,wrongStorage=false}={}){
+function radio({corrupt=false,reject=false,badModel=false,wrongStorage=false,version='0.54.15'}={}){
  const image=fixture(),writes=[];
  let reply,exits=0;
  const io={
@@ -87,7 +87,7 @@ function radio({corrupt=false,reject=false,badModel=false,wrongStorage=false}={}
    else if(cmd===77)reply=new TextEncoder().encode(badModel?'WRONG!':'5RTECH');
    else if(cmd===69){exits++;reply=ack;}
    else if(cmd===82){
-    if(n===16&&a===0x4856){reply=Uint8Array.of(...frame,...new TextEncoder().encode('HRV1V0.54.15<?F1'));return;}
+    if(n===16&&a===0x4856){reply=Uint8Array.of(...frame,...new TextEncoder().encode('HRV1V'+version+'<?F1'));return;}
     if(n===33){reply=Uint8Array.of(...frame,...image.slice(a*32,a*32+32),165);if(wrongStorage)reply[21]^=1;return;}
     assert.equal(n,64);reply=Uint8Array.of(...frame,...wire(image.subarray(a,a+64)));
     if(corrupt&&writes.length)reply[5]^=1;
@@ -146,6 +146,34 @@ test('BF-F8HP Pro CSV preserves sparse channel numbers, tones, scan flags and zo
  assert.equal(nativeRows(previous.slice(0,2),r.areaName)[0].sourceSlot,210);
 });
 
+test('Read Cable checks the previous write before loading the new radio data',async()=>{
+ const r=radio(),root=decode(r.image);
+ Object.assign(root.channelList[2][9],{name:'South test',rxFreq:'443.52500'});
+ const written=await program(r.io,{root,review:()=>true}),n=r.writes.length;
+ const check=()=>readRadio(r.io,written.image);
+ assert.deepEqual((await check()).comparison,{count:0,first:''});
+ const o=209*32;
+ r.image.copyWithin(o+20,o+16,o+28);r.image.fill(255,o+16,o+20);
+ const undo=await check();
+ assert.equal(undo.legacy,1);
+ assert.deepEqual(decode(undo.image),root);
+ await assert.rejects(verifyChannels(r.io,root,undefined,written.image),/differ from the last write/);
+ assert.match(undo.comparison.first,/Zone 3, channel 10 .*12 bytes/);
+ r.image[o+20]=78;
+ const diff=await check();
+ assert.equal(diff.comparison.count,1);
+ assert.match(diff.comparison.first,/Zone 3, channel 10 .*expected "South test", read "Nouth test"/);
+ assert.equal(r.writes.length,n);
+ assert.equal(r.exits(),5);
+});
+test('Read Cable reports older firmware without probing Classic raw storage',async()=>{
+ const r=radio({version:'0.54.14',wrongStorage:true}),root=decode(r.image);
+ Object.assign(root.channelList[0][0],{name:'Original',rxFreq:'146.52000'});
+ r.image.set(encode(r.image,root));
+ const {image,version,comparison,legacy}=await readRadio(r.io);
+ assert.deepEqual(image,r.image);assert.equal(version,'0.54.14');
+ assert.equal(comparison,null);assert.equal(legacy,null);assert.equal(r.writes.length,0);
+});
 test('BF-F8HP Pro migrates legacy names on Classic, compares 1,000 slots and rechecks raw storage',async()=>{
  const r=radio(),root=decode(r.image);
  for(let i=0;i<107;i++)Object.assign(root.channelList.flat()[i],{rxFreq:'146.52000',name:'Sample '+i});
@@ -173,4 +201,7 @@ test('BF-F8HP Pro migrates legacy names on Classic, compares 1,000 slots and rec
  assert.equal(n,r.writes.length);
  const bad=radio({wrongStorage:true});
  await assert.rejects(program(bad.io,{root:desired,review:()=>true}),/storage mismatch/);
+ const suspect=await readRadio(bad.io);
+ assert.match(suspect.warning,/storage mismatch/);
+ assert.deepEqual(suspect.image,bad.image);
 });

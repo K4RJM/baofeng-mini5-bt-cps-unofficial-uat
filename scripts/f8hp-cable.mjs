@@ -62,7 +62,8 @@ function checkChannels(expected,image){
   for(const [k,label] of channelFields){
    const v=wanted[k];
    const value=(k==='rxFreq'||k==='txFreq')&&v?frequency(v,k==='txFreq'):v;
-   if(value!==c[k])throw Error('Zone '+(1+Math.floor(i/100))+', channel '+(i%100+1)+' · '+label+' differs from the workspace.');
+   if(value!==c[k])throw Error('Zone '+(1+Math.floor(i/100))+', channel '+(i%100+1)+' · '+label+
+    ' differs from the workspace. Expected '+JSON.stringify(value)+', read '+JSON.stringify(c[k])+'.');
   }
  }
  return populated;
@@ -86,10 +87,46 @@ async function checkStorage(io,image,populated,progress){
  }
  return legacy;
 }
-export const verifyChannels=(io,root,progress=()=>{})=>session(io,async()=>{
+// Compare the actual bytes saved by the last write before Read Cable replaces
+// the workspace. A decoded comparison alone misses a rollback to 12-byte names.
+export function compareWrite(expected,image){
+ const before=decode(expected).channelList.flat(),now=decode(image).channelList.flat();
+ let count=0,first='';
+ for(let i=0;i<1000;i++){
+  const o=i*32;
+  if(same(expected,image,o,32))continue;
+  count++;
+  if(first)continue;
+  const field=channelFields.find(([key])=>before[i][key]!==now[i][key]);
+  first='Zone '+(1+Math.floor(i/100))+', channel '+(i%100+1)+' · ';
+  if(field){
+   const [key,label]=field;
+   first+=label+' expected '+JSON.stringify(before[i][key])+', read '+JSON.stringify(now[i][key])+'.';
+  }else if(legacyLabel(expected,o)!==legacyLabel(image,o)){
+   first+='name storage changed to '+(legacyLabel(image,o)?'12':'16')+' bytes.';
+  }else first+='raw record changed at '+addr(o)+'.';
+ }
+ return {count,first};
+}
+export const readRadio=(io,expected,progress=()=>{})=>session(io,async()=>{
+ const image=await readBlocks(io,addresses,'Reading radio',progress);
+ const version=await firmwareId(io);
+ const populated=decode(image).channelList.flat().filter(c=>c.rxFreq).length;
+ let legacy=null,warning='';
+ if(version==='0.54.15'){
+  try{legacy=await checkStorage(io,image,populated,progress);}
+  catch(e){warning='Storage check failed. '+e.message;}
+ }
+ return {image,version,legacy,warning,comparison:expected?compareWrite(expected,image):null};
+});
+export const verifyChannels=(io,root,progress=()=>{},expected=null)=>session(io,async()=>{
  const image=await readBlocks(io,channelBlocks,'Comparing channels',progress);
  const populated=checkChannels(root,image),version=await firmwareId(io);
  const legacy=version==='0.54.15'?await checkStorage(io,image,populated,progress):null;
+ if(expected){
+  const diff=compareWrite(expected,image);
+  if(diff.count)throw Error('Workspace matches this read, but '+diff.count+' slots differ from the last write. '+diff.first);
+ }
  return {populated,version,legacy};
 });
 

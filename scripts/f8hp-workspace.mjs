@@ -2,7 +2,7 @@ import {blank,emptyChannel,normalizeChannel,validateName,nameSize,openDat,saveDa
 import {channelFields,vfoFields,scanFields,settings,datExtras,dtmfFields} from './f8hp-fields.mjs';
 import {tones} from './f8hp-schema.mjs';
 import {withCable} from './f8hp/serial.mjs';
-import {program,capture,backup,restore,verifyChannels} from './f8hp-cable.mjs';
+import {program,readRadio,backup,restore,verifyChannels} from './f8hp-cable.mjs';
 import {channelCsv,nativeRows,exactPlacement} from './f8hp-files.mjs';
 import {parseCsv} from './csv-import.mjs';
 import {planBankedImport} from './uv32-files.mjs';
@@ -103,6 +103,7 @@ function importChannels(fileTools,root,zone,replace,apply,initialFile){
 }
 
 export function createF8Workspace({run,refresh,message,fileTools}){
+ let lastWrite=null;
  let root=blank(),source='New configuration',baseline=null,original=null,active=false,dirty=false;
  let tab=tabs[0],zone=0,query='',empty=false,history=[],card;
  const controls=[],input=el('input');
@@ -113,6 +114,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
  const update=()=>{render();refresh();};
  const reset=()=>{tab=tabs[0];zone=0;query='';empty=false;};
  function load(data,name,read=null){
+  if(!read)lastWrite=null;
   root=data;source=name;baseline=read;original=read;dirty=false;history=[];reset();update();
   message(name+' · '+count(root.channelList.flat())+' channels loaded.');
  }
@@ -145,8 +147,22 @@ export function createF8Workspace({run,refresh,message,fileTools}){
  }
  const discard=()=>!dirty||confirm('Replace unsaved workspace edits?');
  const read=action('CableRead','↓ Read Cable',()=>discard()&&cable(async io=>{
-  const image=await capture(io,progress);
-  load(decode(image),'Radio read',image);
+  const {image,version,legacy,comparison,warning}=await readRadio(io,lastWrite,progress);
+  const data=decode(image),cfg=data.funCfgs;
+  const mode=side=>cfg['ch'+side+'Workmode']===0?'VFO':
+   ['Name','Frequency','Number','Name + frequency'][cfg['ch'+side+'DisType']]??'Channel';
+  let status='';
+  if(comparison?.count){
+   status=comparison.count+' of 1,000 slots differ from the last write. '+comparison.first;
+   if(!confirm(status+'\n\nLoad the radio data instead? Cancel keeps the current workspace so you can save a DAT.')){
+    message(status+' Workspace kept. Nothing written.');return;
+   }
+  }else if(comparison)status='All 1,000 channel records match the last write.';
+  const tag='Radio read · '+(version==='unrecognized'?'Unknown firmware':'V'+version);
+  load(data,tag,image);
+  const format=warning?warning:legacy===null?'16-byte names require Classic V0.54.15.':
+   legacy?legacy+' legacy names. Write Cable converts them to 16-byte storage.':'16-byte storage checked.';
+  message([status,tag+' · '+count(data.channelList.flat())+' channels loaded.',format,'A · '+mode('A')+' / B · '+mode('B')].filter(Boolean).join(' '));
  }));
  action('CableWrite','↑ Write Cable',()=>{
   if(!baseline&&!confirm('This is a complete configuration. Empty slots will clear matching radio channels. Read the radio first if you want to keep its settings. Continue to review?'))return;
@@ -158,16 +174,20 @@ export function createF8Workspace({run,refresh,message,fileTools}){
     fileTools.save(copy,'BF-F8HP-Pro-before-write.img');return true;
    }});
    if(result.cancelled){message('Cancelled · Nothing written.');return;}
-   baseline=result.image;original??=baseline;dirty=false;source='Verified radio';refresh();
+   baseline=result.image;original??=baseline;dirty=false;
+   if(!result.unchanged)lastWrite=result.image.slice();
+   source=(result.unchanged?'Radio read':'Cable readback')+' · '+(result.version==='unrecognized'?'Unknown firmware':'V'+result.version);refresh();
    const changed=result.unchanged?0:result.added+result.updated+result.removed;
    const note=result.unchanged?'No writes. Radio already matches.':(changed?
     'Wrote '+changed+' channel records ('+result.added+' added, '+result.edits+' edited, '+result.removed+' deleted'+(result.migrated?', '+result.migrated+' names converted':'')+').':
     'Settings written. No channel records changed.');
-   message(note+' Checked all 1,000 slots · '+result.populated+' programmed · Firmware '+result.version+'. Restart normally, then use Verify channels.');
+   const next=result.version==='0.54.15'?'Restart normally, then use Read Cable in this tab.':
+    '16-byte name display unconfirmed. Install Classic V0.54.15 and check again.';
+   message(note+' Checked all 1,000 slots · '+result.populated+' programmed · Firmware '+result.version+'. '+next);
   });
  });
  const verify=()=>cable(async io=>{
-  const {populated,version,legacy}=await verifyChannels(io,root,progress);
+  const {populated,version,legacy}=await verifyChannels(io,root,progress,lastWrite);
   const detail=legacy===null?'Classic V0.54.15 needed to confirm 16-byte storage.':
    'Storage checked · '+legacy+' legacy names.';
   message('All 1,000 channel slots match the workspace · '+populated+' programmed. Firmware '+version+' · '+detail+' Nothing written.');
@@ -413,7 +433,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
    for(const [title,hint] of [
     ['Read and program','Power on normally. Close the desktop CPS and use Read Cable in Chrome or Edge. Select the programming cable. Keep the original read backup before editing.'],
     ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Classic V0.54.15 fits up to 16 characters (16 encoded bytes) within 156 pixels. Wide letters use more space. Zone names hold 12 bytes. Install V0.54.15 before writing channel names. Leave TX blank for receive only.'],
-    ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. Save DAT for the complete configuration. BF-F8HP Pro CSV retains channel settings, occupied zone names and slot numbers. Use Verify channels after restarting to compare against the workspace.'],
+    ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. Save DAT for the complete configuration. BF-F8HP Pro CSV retains channel settings, occupied zone names and slot numbers. After restarting, use Read Cable in this tab to compare with your last write. Verify channels compares with the current workspace. Import your saved DAT to compare after reopening the page.'],
     ['Write and verify','Review the channel counts and affected areas. Keep the cable attached until readback completes. A new or imported configuration replaces channels and settings, including empty slots.'],
     ['Firmware + fonts','Use Firmware Update for the experimental NRF build. Check the variant instructions before installation. Ordinary cable programming uses normal power-on mode.']
    ])card.append(el('h3',title),el('p',hint));
