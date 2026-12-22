@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// KDH framing adapted from Ham-Rx Universal 1.3.2 and FlintWave 19e7849.
+// The CPS extension is specific to Ham-Rx BF-F8HP Pro NRF V0.54.13.
+export const release = Object.freeze({
+  version:'0.54.13',
+  firmware:'ab3d4583048a75e96c100243af68394cc883fa1a27df8898aace5f201b8e9d17',
+  fonts:'1b8c8a2b4dc0da9faf4c8d629b876b1377830c66f6442cab135840136d517469'
+});
+const ascii = text => new TextEncoder().encode(text);
+const bytes = (...args) => Uint8Array.of(...args);
+const same = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i]);
+const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
+const check = (ok,reason) => { if(!ok)throw Error(reason); };
+export async function hash(data){
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
+}
+export async function validate(image,pack){
+  check(image.length===122820 && await hash(image)===release.firmware,'Firmware integrity check failed. Reload UAT.');
+  check(pack.length===49152 && await hash(pack)===release.fonts,'Font integrity check failed. Reload UAT.');
+}
+function crc(data){
+  let sum=0;
+  for(const b of data){
+    sum^=b<<8;
+    for(let bit=0;bit<8;bit++) sum=((sum<<1)^((sum&32768)?0x1021:0))&65535;
+  }
+  return sum;
+}
+export function frame(cmd,index,data){
+  const body=bytes(cmd,index,data.length>>8,data.length,...data), c=crc(body);
+  return bytes(0xaa,...body,c>>8,c,0xef);
+}
+export function fontFrame(i,data){
+  check(Number.isInteger(i)&&i>=0&&i<1536&&data.length===32,'Invalid font block.');
+  const msg=bytes(88,72,70,49,i,i>>8,~i,~(i>>8),...data);
+  let c=0;
+  for(const x of msg)c=Math.imul(c,33)^x;
+  return bytes(...msg,c,c>>>8,c>>>16,c>>>24);
+}
+async function kdh(io,cmd,seq,data){
+  const timeout=cmd===69?10000:3500;
+  await io.write(frame(cmd,seq,data));
+  const head=await io.take(5,timeout);
+  const n=head[3]*256+head[4];
+  check(head[0]===170&&n<=64,'Unexpected bootloader response. Check NRF update mode.');
+  const tail=await io.take(n+3,1500);
+  check(tail[n+2]===239&&crc([...head.slice(1),...tail.slice(0,n)])===tail[n]*256+tail[n+1],'Invalid bootloader checksum or trailer. Stopped.');
+  check(head[1]===cmd&&head[2]===6,'Bootloader rejected command '+cmd+' at block '+seq+'. Stopped.');
+}
+async function flash(io,image,progress,pause){
+  progress('Checking the bootloader',0);
+  await kdh(io,1,0,ascii('BOOTLOADER'));
+  await kdh(io,4,0,bytes(120));
+  for(let i=0;i<120;i++){
+    const block=new Uint8Array(1024);
+    block.set(image.subarray(i*1024,(i+1)*1024));
+    await kdh(io,3,i,block);
+    progress('Writing firmware · '+(i+1)+' / 120',.34*(i+1)/120);
+    await pause(20);
+  }
+  await kdh(io,69,0,bytes());
+}
+async function read(io,address,length){
+  const h=bytes(82,address>>8,address,length);
+  await io.write(h);
+  const r=await io.take(length+4,2000);
+  check(same(r.subarray(0,4),h),'Unexpected readback address. Stopped.');
+  return r.slice(4);
+}
+async function enter(io,afterFlash,progress,pause){
+  const count=afterFlash?30:1;
+  if(afterFlash){
+    progress('Firmware acknowledged. If the radio stays in update mode, power it off and on normally now. Leave the cable connected.',.35);
+    await pause(2500);
+  }
+  for(let attempt=0;attempt<count;attempt++){
+    await io.write(ascii('PROGRAMBF5RTECHU'));
+    try{
+      check((await io.take(1,1600))[0]===6,'Unexpected radio greeting. Check the selected cable.');
+      break;
+    }catch(error){
+      if(!error.noBytes||attempt+1===count)throw error;
+      await pause(350);
+    }
+  }
+  await io.write(ascii('F'));
+  const bands=await io.take(16,2000);
+  check(same(bands,bytes(1,54,1,116,4,0,5,32,2,0,2,96,0,3,80,3)),'Unrecognized BF-F8HP Pro band profile. No font write.');
+  await io.write(ascii('M'));
+  check(same(await io.take(6,2000),ascii('5RTECH')),'Unexpected radio model. No font write.');
+  await io.write(bytes(83,69,78,68,18,13,10,10,16,3,13,2,17,12,18,10,17,6,4,14,2,9,13,0,0));
+  check((await io.take(1,2000))[0]===6,'Radio declined programming mode.');
+}
+async function identify(io){
+  for(let i=0;i<2;i++){
+    check(same(await read(io,0x4856,16),ascii('HRV1V0.54.13<?F1')),'This radio needs Ham-Rx NRF V0.54.13. Use the full install.');
+    check(same(await read(io,0x484d,16),bytes(72,82,53,1,196,96,21,0,83,70,68,80,0,1,1,255)),'Unexpected storage chip. No further writes.');
+  }
+}
+async function block(io,i){
+  const r=await read(io,0x8800+i,33);
+  check(r[32]===165,'Storage read marker missing. Stopped.');
+  return r.subarray(0,32);
+}
+async function fonts(io,pack,progress){
+  const changed=[];
+  const target=i=>pack.subarray(i*32,i*32+32);
+  // Check the ENTIRE slot before sending the first programming frame.
+  for(let i=0;i<1536;i++){
+    const old=await block(io,i);
+    if(!same(old,target(i))){
+      check(old.every(b=>b===255),'Reserved storage contains different data at block '+i+'. Nothing was erased or replaced.');
+      changed.push(i);
+    }
+    if(i%16===0)progress('Checking font storage',i/1536*.3);
+  }
+  if(changed.includes(0))changed.push(changed.shift());
+  await identify(io);
+  for(const [k,i] of changed.entries()){
+    const data=target(i);
+    await io.write(fontFrame(i,data));
+    check((await io.take(1,3000))[0]===6,'Font write was not acknowledged at block '+i+'.');
+    check(same(await block(io,i),data),'Font verification failed at block '+i+'. Stopped.');
+    if(k%8===0)progress('Installing fonts · '+(k+1)+' / '+changed.length,.3+.45*(k+1)/changed.length);
+  }
+  const verify=new Uint8Array(pack.length);
+  for(let i=0;i<1536;i++){
+    verify.set(await block(io,i),32*i);
+    if(i%16===0)progress('Verifying all 48 KiB',.75+.25*i/1536);
+  }
+  check(await hash(verify)===release.fonts,'Final font check failed.');
+  return changed.length;
+}
+export async function install(io,image,pack,full,progress=()=>{},pause=wait){
+  await validate(image,pack);
+  if(full)await flash(io,image,progress,pause);
+  const base=full ? .36 : 0;
+  progress('Connecting to Ham-Rx Classic',base);
+  await enter(io,full,progress,pause);
+  let count,failure;
+  try{
+    await identify(io);
+    count=await fonts(io,pack,(msg,n)=>progress(msg,base+n*(1-base)));
+  }catch(e){failure=e;throw e;}finally{
+    // E ends CPS and cannot program the radio. Never retry an uncertain write.
+    try{
+      await io.write(bytes(69));
+      check((await io.take(1,2500))[0]===6,'Could not confirm programming mode exit. Power cycle and verify fonts.');
+    }catch(e){
+      if(!failure)throw e;
+    }
+  }
+  progress((count?'Fonts installed and verified.':'Fonts already installed and verified.')+' Restart the radio normally.',1);
+  return count;
+}

@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 // Assemble either the UAT diagnostics build or the cable-only UV-32 LIVE build.
-import {readFile,readdir,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,readdir,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 const replaceOnce=(s,a,b)=>{if(s.split(a).length!==2)throw Error('UAT protocol anchor changed: '+a.slice(0,80));return s.replace(a,b);};
 const live=process.argv.includes('--live');
@@ -49,6 +49,20 @@ if(!live){
    location.replace('/ham-rx-uat/'+location.search+location.hash);
  }
  </script>`);
+}
+if(!live){
+ const {release,validate}=await import('./f8hp/install.mjs');
+ const src='scripts/f8hp/',dest='dist/f8hp/';
+ const fw=await readFile(src+'NRF_ONLY_Ham-Rx_V0.54.13_Experimental.kdhx');
+ const pack=await readFile(src+'Ham-Rx_V0.54.13_Fonts_110000.bin');
+ await validate(fw,pack);
+ await mkdir(dest,{recursive:true});
+ for(const file of ['install.mjs','serial.mjs','Arimo-OFL.txt'])await writeFile(dest+file,await readFile(src+file));
+ const page=(await readFile(src+'index.html','utf8')).replaceAll(".mjs'",".mjs?v="+revision+"'");
+ await writeFile(dest+'index.html',page);
+ await writeFile(dest+'firmware-'+release.firmware+'.bin',fw);
+ await writeFile(dest+'fonts-'+release.fonts+'.bin',pack);
+ html=replaceOnce(html,'<strong>UAT · DEVELOPMENT</strong>','<strong>UAT · DEVELOPMENT</strong><a href="f8hp/?v='+revision+'" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:700">BF-F8HP Pro · Firmware + fonts ↗</a>');
 }
 await writeFile('dist/index.html',html);
 let app=await readFile('dist/app.mjs','utf8');
