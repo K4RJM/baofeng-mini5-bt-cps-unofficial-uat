@@ -38,7 +38,7 @@ export const datExtras=[['micGain','Mic gain',['Low','Medium','High']],['autoPow
 export const dtmfFields=[['localID','Local ID',5,0],['wordTime','Digit length',timing,7],['idleTime','Digit gap',timing,8],
  ['separator','Separator',[...'ABCD*#'],9],['groupCall','Group call',['Off',...'ABCD*#'],10],['hangUp','Hang time',range(8,i=>(3+i)+' s'),57],
  ['onlineCode','Online code',16,384],['offlineCode','Offline code',16,400]];
-export const channelFields=[['name','Channel name',12],['rxFreq','RX MHz',9],['txFreq','TX MHz · blank for RX only',9],
+export const channelFields=[['name','Channel name',16],['rxFreq','RX MHz',9],['txFreq','TX MHz · blank for RX only',9],
  ['strRxCtsDcs','RX tone',tones],['strTxCtsDcs','TX tone',tones],['txPower','Power',power],['bandwide','Bandwidth',width],
  ['scanAdd','Scan list',toggle],['busyLock','Busy lock',toggle],['sqMode','Squelch mode',['Tone','Tone + DTMF']],
  ['pttid','PTT ID',ptt],['signalGroup','Signal group',signal],['fhss','FHSS',toggle]];

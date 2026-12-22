@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {blank,openDat,saveDat,decode,encode,normalizeChannel} from '../scripts/f8hp-codec.mjs';
+import {blank,openDat,saveDat,decode,encode,normalizeChannel,nameSize} from '../scripts/f8hp-codec.mjs';
 import {backup,restore,wire,capture,program} from '../scripts/f8hp-cable.mjs';
 import {tones} from '../scripts/f8hp-schema.mjs';
 
@@ -39,6 +39,36 @@ test('BF-F8HP Pro all tones, all slots, TX off, BCD, key codes, VFO and contact 
  assert.deepEqual(decode(b),r);
  assert.throws(()=>normalizeChannel({...r.channelList[0][0],txFreq:'120.00000'}),/TX frequency/);
  assert.throws(()=>normalizeChannel({...r.channelList[0][0],name:'too many characters'}));
+});
+test('16-byte channel names preserve control bytes, adjacent records and zone names',()=>{
+ const r=decode(fixture());
+ const all=r.channelList.flat();
+ for(const c of all)Object.assign(c,{rxFreq:'146.52000',name:'ABCDEF'});
+ const original=encode(fixture(),r);
+ for(const [i,c] of all.entries())c.name='ABCDEFGHIJKL'+String(i).padStart(4,'0');
+ const b=encode(original,r);
+ for(let i=0;i<1000;i++){
+  const o=32*i;
+  assert.deepEqual(b.slice(o,o+16),original.slice(o,o+16));
+  assert.equal(new TextDecoder().decode(b.slice(o+16,o+32)),all[i].name);
+ }
+ assert.deepEqual(b.slice(32000),original.slice(32000));
+ assert.deepEqual(decode(b),r);
+ assert.deepEqual(openDat(saveDat(r)),r);
+ assert.throws(()=>normalizeChannel({...all[0],name:'12345678901234567'}),/Channel name/);
+ assert.equal(nameSize('Palm Beach North').pixels,118);
+ assert.equal(nameSize('WWWWWWWWWWWl').pixels,156);
+ assert.throws(()=>normalizeChannel({...all[0],name:'WWWWWWWWWWWi'}),/156 pixels/);
+ assert.throws(()=>normalizeChannel({...all[0],name:'W'.repeat(16)}),/156 pixels/);
+ const old=b.slice();old.fill(255,16,20);
+ assert.equal(decode(old).channelList[0][0].name,all[0].name.slice(4));
+ assert.deepEqual(encode(old,decode(old)),old);
+ all[0].name='X';
+ const shorter=encode(b,r);
+ assert.ok(shorter.slice(17,32).every(n=>n===255));
+ assert.deepEqual(shorter.slice(32),b.slice(32));
+ r.areaName[0]='1234567890123';
+ assert.throws(()=>encode(b,r),/12 encoded/);
 });
 test('BF-F8HP Pro backup corruption detection and independent wire vector',async()=>{
  const image=fixture(),file=await backup(image);

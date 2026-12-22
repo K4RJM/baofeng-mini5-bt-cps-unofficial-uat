@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {install,installFirmware,release,previous,frame,fontFrame} from '../scripts/f8hp/install.mjs';
+import {install,installFirmware,builds,previous,frame,fontFrame} from '../scripts/f8hp/install.mjs';
 import {withCable} from '../scripts/f8hp/serial.mjs';
-const fw=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.14_Experimental.kdhx');
+const fw=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.15_Experimental.kdhx');
 const pack=await readFile('scripts/f8hp/Ham-Rx_V0.54.13_Fonts_110000.bin');
 const noDelay=async()=>{};
 function radio(options={}){
@@ -31,7 +31,7 @@ function radio(options={}){
    else if(data[0]===82){
     const a=data.readUInt16BE(1);
     let answer;
-    if(a===0x4856)answer=Buffer.from(options.version||'HRV1V0.54.14<?F1');
+    if(a===0x4856)answer=Buffer.from(options.version||'HRV1V0.54.15<?F1');
     else if(a===0x484d)answer=Buffer.from(options.id||'48523501c460150053464450000101ff','hex');
     else{
      assert.ok(a>=0x8800&&a<0x8e00);
@@ -60,8 +60,8 @@ function radio(options={}){
  };
  return {io,chip,writes,pages,commands,kdh,get closed(){return closed;},run:(full=false)=>install(io,fw,pack,full,()=>{},noDelay)};
 }
-test('firmware only ends with the loader ACK on either release and never enters CPS',async()=>{
- for(const build of [release,previous]){
+test('firmware only ends with the loader ACK on all releases and never enters CPS',async()=>{
+ for(const build of builds){
   const image=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V'+build.version+'_Experimental.kdhx');
   const r=radio(),fractions=[];
   pack.copy(r.chip);
@@ -108,7 +108,7 @@ test('previous build keeps its own firmware hash and identity with shared fonts'
  const old=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.13_Experimental.kdhx');
  const r=radio({version:'HRV1V0.54.13<?F1'});
  await assert.rejects(install(r.io,fw,pack,true,()=>{},noDelay,previous),/integrity/);
- await assert.rejects(r.run(),/0.54.14/);
+ await assert.rejects(r.run(),/0.54.15/);
  assert.equal(r.writes.length+r.pages.length,0);
  assert.equal(await install(r.io,old,pack,true,()=>{},noDelay,previous),1521);
  assert.deepEqual(Buffer.concat(r.pages).slice(0,old.length),old);

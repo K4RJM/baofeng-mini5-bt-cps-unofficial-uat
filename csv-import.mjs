@@ -111,7 +111,8 @@ function tonesByMode(mode,{tx,rx,dc,rdc,pol='NN',cross=''},choices){
   r=parts[1]==='Tone'?ct(rx):parts[1]==='DTCS'?ds(rdc||dc,pol[1]):'OFF';
  }else fail('Unsupported tone mode: '+mode+'.');return [t,r];
 }
-function nameFor(value,charset,notes){
+function nameFor(value,charset,notes,validateName){
+ if(validateName){validateName(value.trim());return value.trim();}
  let out='',bytes=0;for(const char of value.trim()){
   const cp=char.codePointAt(0),range=charset.find(([a,b])=>cp>=a&&cp<=b);if(!range)fail('Name contains characters this radio cannot store.');
   if(bytes+range[2]>12){notes.push('Name shortened to 12 encoded bytes.');break;}out+=char;bytes+=range[2];
@@ -130,7 +131,7 @@ function analog(mode,mixed,notes){const m=upper(mode);if(['FM','NFM','FMN','FM N
  if(/(?:^|[^A-Z0-9])(?:D-DIGITAL|DIGITAL|DMR|DV|D-STAR|DSTAR|C4FM|DN|VW|NXDN|P25|DPMR|YSF|FUSION)(?:$|[^A-Z0-9])/.test(m)||['A+D TX A','D+A TX D'].includes(m)){const error=Error('Digital channel filtered out.');error.skipDigital=true;throw error;}
  fail('Unsupported non-FM mode: '+(mode||'unspecified')+'.');}
 
-function convert(profile,cells,options,charset,defaultPower,model,validateFrequency){
+function convert(profile,cells,options,charset,defaultPower,model,validateFrequency,validateName){
  function checkedFrequency(n){const value=mhz(n),error=validateFrequency(value);if(error)fail(error);return value;}
  function directTx(value,hz,notes){if(off(value)){notes.push('Transmit disabled.');return '';}return checkedFrequency(frequency(value,hz));}
  function duplexTx(rx,dir,offset,notes){
@@ -204,7 +205,7 @@ function convert(profile,cells,options,charset,defaultPower,model,validateFreque
  ch.txFreq=rxOnly?'':(['chirp','icom','hmk','kenwood','generic'].includes(id)?tx:directTx(tx,id==='btech',notes));if(rxOnly)notes.push('Transmit disabled by source.');
  if(id==='adms'&&ch.txFreq!==duplexTx(frequency(rx),g(4),g(3),[]))fail('ADMS transmit frequency conflicts with its offset.');
  if(rt950Family(model)&&upper(mode)==='AM')ch.rxMode='AM';
- ch.name=nameFor(name,charset,notes);ch.strRxCtsDcs=rxTone;ch.strTxCtsDcs=txTone;ch.txPower=power(p,defaultPower,notes,model);ch.bandwide=bandwidth(bw,notes);
+ ch.name=nameFor(name,charset,notes,validateName);ch.strRxCtsDcs=rxTone;ch.strTxCtsDcs=txTone;ch.txPower=power(p,defaultPower,notes,model);ch.bandwide=bandwidth(bw,notes);
  if(['','OFF','0','NO'].includes(upper(scan)))ch.scanAdd=1;else if(['S','SKIP','ON','1','YES','P','PSKIP'].includes(upper(scan)))ch.scanAdd=0;else fail('Unsupported scan setting: '+scan+'.');
  if((model==='UV-32'||model==='BF-F8HP Pro'||rt950Family(model))&&profile.heads){
   const grouping=g('Zone Name')||g('Zone')||g('Bank Name')||g('Bank')||g('Group Name')||(id==='kenwood'?g('Group'):'');
@@ -214,7 +215,7 @@ function convert(profile,cells,options,charset,defaultPower,model,validateFreque
  return {channel:ch,notes,sourceName:name,...(id==='chirp'?{location:g('Location')}:{})};
 }
 
-export function importChannelCsv(text,{options,charset,defaultPower=1,model='MINI-5',validateFrequency=channelFrequencyError}={}){
+export function importChannelCsv(text,{options,charset,defaultPower=1,model='MINI-5',validateFrequency=channelFrequencyError,validateName}={}){
  if(!options?.['KDH.Channel']||!charset)fail('Channel choices are not loaded.');if(![0,1].includes(defaultPower))fail('Choose High or Low for unspecified power.');
  if(typeof text!=='string'||text.length>MAX_CSV_BYTES)fail('Channel file must be smaller than 2 MB.');
  let lineOffset=0;const clean=text.replace(/^\uFEFF/,'');
@@ -226,7 +227,7 @@ export function importChannelCsv(text,{options,charset,defaultPower=1,model='MIN
  const rows=[];for(const record of profile.records){
   // ADMS exports include numbered blank memory rows; don't turn them into errors.
   if(profile.id==='adms'&&!record.cells[1]&&record.cells.slice(1,53).every(c=>!c.trim())){emptyRows++;continue;}
-  try{if(profile.heads&&record.cells.length!==profile.heads.length)fail('Column count does not match the header.');const converted=convert(profile,record.cells,options,charset,defaultPower,model,validateFrequency);rows.push({line:record.line+lineOffset,...converted,error:''});}
+  try{if(profile.heads&&record.cells.length!==profile.heads.length)fail('Column count does not match the header.');const converted=convert(profile,record.cells,options,charset,defaultPower,model,validateFrequency,validateName);rows.push({line:record.line+lineOffset,...converted,error:''});}
   catch(e){if(e.skipDigital){skippedDigital++;continue;}rows.push({line:record.line+lineOffset,sourceName:'',channel:null,notes:[],error:e.message});}
  }
  if(!rows.length&&!skippedDigital)fail('No populated channel rows were found.');

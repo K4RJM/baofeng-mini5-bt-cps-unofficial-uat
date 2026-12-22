@@ -51,14 +51,14 @@ if(!live){
  </script>`);
 }
 if(!live){
- const {release,previous,validate}=await import('./f8hp/install.mjs');
+ const {release,builds,validate}=await import('./f8hp/install.mjs');
  const src='scripts/f8hp/',dest='dist/f8hp/';
  const pack=await readFile(src+'Ham-Rx_V0.54.13_Fonts_110000.bin');
  await mkdir(dest,{recursive:true});
  for(const file of ['install.mjs','serial.mjs','Arimo-OFL.txt'])await writeFile(dest+file,await readFile(src+file));
  const page=(await readFile(src+'index.html','utf8')).replaceAll(".mjs'",".mjs?v="+revision+"'");
  await writeFile(dest+'index.html',page);
- for(const build of [release,previous]){
+ for(const build of builds){
   const fw=await readFile(src+'NRF_ONLY_Ham-Rx_V'+build.version+'_Experimental.kdhx');
   await validate(fw,pack,build);
   await writeFile(dest+'firmware-'+build.firmware+'.bin',fw);

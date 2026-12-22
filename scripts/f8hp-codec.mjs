@@ -81,10 +81,22 @@ function validateField([k,label,choices],value){
  else if(choices===tones)tone(value);
  else check(Number.isInteger(value)&&Object.hasOwn(choices,value),'Invalid '+label+'.');
 }
-export function normalizeChannel(c){
+// Advance of printable ASCII in the firmware's large Arimo face, including spacing.
+// Centered text must stay in the cleared area on both single and dual watch.
+const advances=[4,3,5,7,9,13,10,2,5,5,6,9,3,5,3,4,9,7,9,9,9,9,9,9,9,9,3,3,9,9,9,9,13,10,10,11,11,10,9,11,10,3,7,10,9,12,10,12,10,12,11,10,10,10,10,14,10,10,10,4,4,4,7,9,4,9,9,7,9,9,4,9,7,3,3,7,2,12,7,9,9,9,5,7,4,7,7,11,7,7,7,5,2,5,9];
+export function nameSize(value){
+ const bytes=nameBytes(value,16);
+ return {bytes:bytes.length,pixels:bytes.reduce((sum,b)=>sum+(advances[b-32]??advances[31]),0)};
+}
+export function validateName(value){
+ const size=nameSize(value);
+ check(size.pixels<=156,'Channel name exceeds 156 pixels in the large font. Shorten it or use narrower letters.');
+ return size;
+}
+export function normalizeChannel(c,existingName){
  const row={...c,rxFreq:frequency(c.rxFreq),txFreq:frequency(c.txFreq,true)};
  for(const f of channelFields)validateField(f,row[f[0]]);
- nameBytes(row.name,12);
+ if(row.name!==existingName)validateName(row.name);
  return row;
 }
 const word=(b,o)=>b[o]|b[o+1]<<8;
@@ -113,7 +125,7 @@ function getChannel(b,o){
  const flags=b[o+15];
  return create('Channel',{rxFreq:bcd(b,o),txFreq:bcd(b,o+4),strRxCtsDcs:getTone(b,o+8),strTxCtsDcs:getTone(b,o+10),
   signalGroup:b[o+12]%20,pttid:b[o+13]%4,txPower:power[b[o+14]%3],bandwide:flags>>6&1,sqMode:flags>>4&3,
-  busyLock:flags>>3&1,scanAdd:flags>>2&1,fhss:flags&1,name:getName(b,o+20,12)});
+  busyLock:flags>>3&1,scanAdd:flags>>2&1,fhss:flags&1,name:b[o+16]===255?getName(b,o+20,12):getName(b,o+16,16)});
 }
 function putChannel(b,o,c,old){
  if(channelFields.every(([k])=>c[k]===old[k]))return;
@@ -121,7 +133,7 @@ function putChannel(b,o,c,old){
   check(c.rxFreq==='','Missing receive frequency.');
   b.fill(255,o,o+32);b.fill(0,o+4,o+8);return;
  }
- const row=normalizeChannel(c);
+ const row=normalizeChannel(c,old.rxFreq?old.name:undefined);
  const changed=k=>!old.rxFreq||row[k]!==old[k];
  if(changed('rxFreq'))putBcd(b,o,row.rxFreq);
  if(changed('txFreq'))putBcd(b,o+4,row.txFreq);
@@ -131,7 +143,7 @@ function putChannel(b,o,c,old){
  if(changed('pttid'))b[o+13]=c.pttid;
  if(changed('txPower'))b[o+14]=power[c.txPower];
  b[o+15]=(old.rxFreq?b[o+15]&0x82:0)|c.bandwide<<6|c.sqMode<<4|c.busyLock<<3|c.scanAdd<<2|c.fhss;
- if(changed('name'))putText(b,o+20,12,nameBytes(c.name,12));
+ if(changed('name'))putText(b,o+16,16,nameBytes(c.name,16));
 }
 
 // A single layout for reading and patching. Leave untouched fields and padding byte-for-byte intact.

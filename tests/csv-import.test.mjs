@@ -1,3 +1,4 @@
+import {validateName} from '../scripts/f8hp-codec.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readCsvFile,importChannelCsv,parseCsv,MAX_CSV_BYTES} from '../csv-import.mjs';
@@ -9,6 +10,13 @@ import {makePlan} from '../writer.mjs';
 import {appHarness} from './app-harness.mjs';
 const settings={options,charset},load=(id,changes={},extra=[])=>importChannelCsv(csvFixture(id,changes,extra),settings);
 const file=(text,name='channels.csv')=>{const b=new TextEncoder().encode(text);return {name,size:b.length,arrayBuffer:async()=>b};};
+
+test('BF-F8HP Pro CSV keeps all 16 letters and reports excess width',()=>{
+ const read=Name=>importChannelCsv(csvFixture('chirp',{Name}),{...settings,model:'BF-F8HP Pro',validateName});
+ assert.equal(read('Palm Beach North').channels[0].name,'Palm Beach North');
+ assert.match(read('W'.repeat(12)).rows[0].error,/156 pixels/);
+ assert.match(read('I'.repeat(17)).rows[0].error,/16 encoded/);
+});
 
 for(const id of Object.keys(csvHeads))test(id+': independent expected frequencies, tones, power and append round trip',()=>{
  const report=load(id);assert.equal(report.rows.length,1);assert.equal(report.channels.length,1,JSON.stringify(report.rows));

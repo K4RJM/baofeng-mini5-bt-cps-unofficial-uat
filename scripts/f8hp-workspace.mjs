@@ -1,4 +1,4 @@
-import {blank,emptyChannel,normalizeChannel,openDat,saveDat,encode,decode,frequency} from './f8hp-codec.mjs';
+import {blank,emptyChannel,normalizeChannel,validateName,nameSize,openDat,saveDat,encode,decode,frequency} from './f8hp-codec.mjs';
 import {channelFields,vfoFields,scanFields,settings,datExtras,dtmfFields} from './f8hp-fields.mjs';
 import {tones} from './f8hp-schema.mjs';
 import {withCable} from './f8hp/serial.mjs';
@@ -76,7 +76,7 @@ function importChannels(fileTools,root,zone,replace,apply,initialFile){
     const channels=source.channelList.flatMap((rows,z)=>rows.flatMap((c,i)=>c.rxFreq?[{...common(c),sourceZone:source.areaName[z],sourceMemberOrder:i}]:[]));
     return {kind:'csv',format:'BF-F8HP Pro',channels,rows:channels.map((channel,i)=>({line:i+1,sourceName:channel.name,channel,notes:[]})),emptyRows:0,notes:['Radio settings are preserved.']};
    }
-   const target={...prefs,model:'BF-F8HP Pro',charset:[[32,126,1]],validateFrequency:value=>{
+   const target={...prefs,validateName,model:'BF-F8HP Pro',charset:[[32,126,1]],validateFrequency:value=>{
     try{frequency(value);return '';}catch(e){return e.message;}
    }};
    return file.zoneFiles?fileTools.readZoneFiles(file.zoneFiles,target):fileTools.readChannelFile(file,target);
@@ -190,6 +190,24 @@ export function createF8Workspace({run,refresh,message,fileTools}){
    catch(e){input.value=lastValue;message(e.message);alert(e.message);}
   };
   l.append(input);g.append(l);
+  if(key==='name'&&choices===16){
+   const hint=el('small');hint.role='status';l.append(hint);
+   let start=value.length,end=start;
+   input.onbeforeinput=()=>{start=input.selectionStart;end=input.selectionEnd;};
+   function update(){
+    try{
+     const {bytes,pixels}=nameSize(input.value);
+     if(pixels>156&&pixels>=nameSize(lastValue).pixels)validateName(input.value);
+     lastValue=input.value;
+     hint.textContent=bytes+'/16 bytes · '+pixels+'/156 px'+(pixels>156?' · shorten name':'');
+    }catch(e){
+     input.value=lastValue;input.setSelectionRange(start,end);
+     hint.textContent=e.message;
+    }
+   }
+   input.oninput=update;
+   update();
+  }
   return read;
  }
  function fields(group,path,defs){
@@ -218,7 +236,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
    e.preventDefault();
    try{
     const next=structuredClone(root);
-    next.channelList[zone][i]=normalizeChannel({...c,...Object.fromEntries(read.map(([k,get])=>[k,get()]))});
+    next.channelList[zone][i]=normalizeChannel({...c,...Object.fromEntries(read.map(([k,get])=>[k,get()]))},c.name);
     query='';commit(next);
    }catch(e){error.textContent=e.message;}
   };
@@ -299,7 +317,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   if(tab==='Radio & help'){
    for(const [title,hint] of [
     ['Read and program','Power on normally. Close the desktop CPS and use Read Cable in Chrome or Edge. Select the programming cable. Keep the original read backup before editing.'],
-    ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Channel names and zone names hold 12 encoded bytes. Leave TX blank for receive only.'],
+    ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Classic V0.54.15 fits up to 16 characters (16 encoded bytes) within 156 pixels. Wide letters use more space. Zone names hold 12 bytes. Install V0.54.15 before writing channel names. Leave TX blank for receive only.'],
     ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. Save DAT for the complete configuration. CSV exports common analog channel fields only.'],
     ['Write and verify','Review the channel counts and affected areas. Keep the cable attached until readback completes. A new or imported configuration replaces channels and settings, including empty slots.'],
     ['Firmware + fonts','Use Firmware Update for the experimental NRF build. Check the variant instructions before installation. Ordinary cable programming uses normal power-on mode.']
