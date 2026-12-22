@@ -18,7 +18,7 @@ export function wire(payload){
   return k!==32&&b!==0&&b!==255&&b!==k&&b!==(k^255)?b^k:b;
  });
 }
-export const extendedNames=version=>['0.54.15','0.54.16','0.54.17'].includes(version);
+export const extendedNames=version=>['0.54.15','0.54.16','0.54.17','0.54.18'].includes(version);
 const prefix='Ham-Rx/BF-F8HP-Pro/5RTECH/1/';
 export async function backup(image){
  if(image.length!==65536)throw Error('Incomplete CPS read.');

@@ -21,12 +21,17 @@ export const classic16 = Object.freeze({
   firmware:'8805bedbe3df4e1201c2b137634cc90f0c5856752c1791809549217e578625b8',
   fonts:previous.fonts
 });
-export const release = Object.freeze({
+export const classic17 = Object.freeze({
   version:'0.54.17',
   firmware:'6be8de404c5b271fdd46dd66b8b6609b12355048697c7753df1708938984d8da',
   fonts:previous.fonts
 });
-export const builds=Object.freeze([release,classic16,classic15,classic14,previous]);
+export const release = Object.freeze({
+  version:'0.54.18',
+  firmware:'5c50b6b61e22147da6161b30805cb9454edb1cc2bd18ac347e9b64eb14d6223d',
+  fonts:previous.fonts
+});
+export const builds=Object.freeze([release,classic17,classic16,classic15,classic14,previous]);
 const ascii = text => new TextEncoder().encode(text);
 const bytes = (...args) => Uint8Array.of(...args);
 const same = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i]);
