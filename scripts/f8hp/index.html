@@ -20,8 +20,8 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 </style></head><body><main>
 <header><strong>Ham-<b>Rx</b> &nbsp; / &nbsp; UAT</strong><a href="/ham-rx-uat/?radio=bff8hppro">Back to programmer</a></header>
 <h1>BF-F8HP Pro <b>NRF</b></h1>
-<p>Classic V<span class="version">0.54.15</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
-<p><span id="notes">Zone scan display, three recent calls, GPS clock and large channel names up to 16 characters (156 px). Back up channels before switching versions. Older firmware uses a different channel name layout.</span> <span id="switch" hidden></span></p>
+<p>Classic V<span class="version">0.54.16</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
+<p><span id="notes">Single-mode audio meter follows the RX speaker. Zone scan display, three recent calls, GPS clock and large channel names up to 16 characters (156 px). Back up channels before switching versions. Older firmware uses a different channel name layout.</span> <span id="switch" hidden></span></p>
 <aside><strong>Experimental · NRF only</strong> — Verify that Radio Info shows NRF. The bootloader cannot distinguish NRFB. Using the wrong build can leave the radio unusable. This build has passed simulation only.</aside>
 <section>
 <div class="line"><strong>Install over USB</strong><small>120 firmware blocks &nbsp;·&nbsp; 48 KiB font pack</small></div>
@@ -31,7 +31,7 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <button id="full" disabled>My radio shows NRF · Install firmware + fonts</button>
 <button id="firmware" disabled>My radio shows NRF · Install firmware only</button>
 <small>Already have the current fonts? Firmware only skips all font checks and leaves your installed fonts untouched.</small>
-<details><summary>Already on V<span class="version">0.54.15</span>? Install or verify fonts only</summary>
+<details><summary>Already on V<span class="version">0.54.16</span>? Install or verify fonts only</summary>
 <p>Start in normal radio mode. This resumes completed blocks and stops on conflicting data. No erasing.</p>
 <button id="fonts" disabled>Install or verify fonts</button></details>
 <p class="line"><small id="step">Preparing installer…</small><small id="percent"></small></p>
@@ -46,7 +46,8 @@ const $=s=>document.querySelector(s);
 const url=new URL(location.href);
 const release=builds.find(b=>b.version===url.searchParams.get('build'))??current;
 for(const el of document.querySelectorAll('.version'))el.textContent=release.version;
-if(release!==current)$('#notes').textContent='Previous experimental release. Uses the old 12-byte channel name layout.';
+if(release.version==='0.54.15')$('#notes').textContent='Previous release with 16-byte channel names.';
+else if(release!==current)$('#notes').textContent='Previous experimental release. Uses the old 12-byte channel name layout.';
 for(const alternate of builds){
   if(alternate===release)continue;
   url.searchParams.set('build',alternate.version);

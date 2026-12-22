@@ -18,6 +18,7 @@ export function wire(payload){
   return k!==32&&b!==0&&b!==255&&b!==k&&b!==(k^255)?b^k:b;
  });
 }
+export const extendedNames=version=>['0.54.15','0.54.16'].includes(version);
 const prefix='Ham-Rx/BF-F8HP-Pro/5RTECH/1/';
 export async function backup(image){
  if(image.length!==65536)throw Error('Incomplete CPS read.');
@@ -113,7 +114,7 @@ export const readRadio=(io,expected,progress=()=>{})=>session(io,async()=>{
  const version=await firmwareId(io);
  const populated=decode(image).channelList.flat().filter(c=>c.rxFreq).length;
  let legacy=null,warning='';
- if(version==='0.54.15'){
+ if(extendedNames(version)){
   try{legacy=await checkStorage(io,image,populated,progress);}
   catch(e){warning='Storage check failed. '+e.message;}
  }
@@ -122,7 +123,7 @@ export const readRadio=(io,expected,progress=()=>{})=>session(io,async()=>{
 export const verifyChannels=(io,root,progress=()=>{},expected=null)=>session(io,async()=>{
  const image=await readBlocks(io,channelBlocks,'Comparing channels',progress);
  const populated=checkChannels(root,image),version=await firmwareId(io);
- const legacy=version==='0.54.15'?await checkStorage(io,image,populated,progress):null;
+ const legacy=extendedNames(version)?await checkStorage(io,image,populated,progress):null;
  if(expected){
   const diff=compareWrite(expected,image);
   if(diff.count)throw Error('Workspace matches this read, but '+diff.count+' slots differ from the last write. '+diff.first);
@@ -136,17 +137,17 @@ export async function program(io,{root,baseline,saveOriginal=()=>{},progress=()=
   if(baseline&&regions.some(a=>!same(before,baseline,a,length(a))))throw Error('Radio data has changed. Save your edits as DAT and read the radio again.');
   const original=decode(before),after=encode(before,root,original);
   // A name can compare equal even when the old storage format is still on the radio.
-  // Only relocate existing names on a positively identified Classic 0.54.15 build.
+  // Only relocate existing names on a positively identified 16-byte Classic build.
   let edits=0;
   for(let i=0;i<32000;i+=32){
    if(before[i]!==255&&after[i]!==255&&!same(before,after,i,32))edits++;
   }
   const version=await firmwareId(io);
-  const migrated=version==='0.54.15'?upgradeLabels(after):0;
+  const migrated=extendedNames(version)?upgradeLabels(after):0;
   const populated=checkChannels(root,after);
   const changed=regions.filter(a=>!same(before,after,a,length(a)));
   if(!changed.length){
-   if(version==='0.54.15')await checkStorage(io,before,populated,progress);
+   if(extendedNames(version))await checkStorage(io,before,populated,progress);
    return {image:before,unchanged:true,populated,version};
   }
   let added=0,removed=0,updated=0;
@@ -181,7 +182,7 @@ export async function program(io,{root,baseline,saveOriginal=()=>{},progress=()=
    const verified=await readBlocks(io,verify,'Verifying all channels and written blocks',progress);
    checkChannels(root,verified);
    for(const a of verify)if(!same(verified,after,a,64))throw Error('Readback mismatch at '+addr(a)+'.');
-   if(version==='0.54.15')await checkStorage(io,verified,populated,progress);
+   if(extendedNames(version))await checkStorage(io,verified,populated,progress);
    return {image:after,blocks:writes.length,...summary};
   }catch(e){throw Error('Write incomplete or uncertain. Keep the original backup and read the radio before retrying. '+e.message);}
  });
