@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {enter,read,hash} from './f8hp/install.mjs';
-import {decode,encode} from './f8hp-codec.mjs';
+import {channelFields} from './f8hp-fields.mjs';
+import {decode,encode,legacyLabel,upgradeLabels,frequency} from './f8hp-codec.mjs';
 
 // Only CPS memory. The 8000/9000/9040 registers use dedicated firmware
 // handlers. Everywhere else a write at a sector boundary erases 4096 bytes.
@@ -50,13 +51,67 @@ export async function session(io,action){
 }
 export const capture=(io,progress=()=>{})=>session(io,()=>readBlocks(io,addresses,'Reading radio',progress));
 
+const channelBlocks=addresses.filter(a=>a<32000);
+function checkChannels(expected,image){
+ const actual=decode(image),list=expected.channelList.flat();
+ let populated=0;
+ for(const [i,c] of actual.channelList.flat().entries()){
+  const wanted=list[i];
+  if(!wanted.rxFreq&&!c.rxFreq)continue;
+  populated++;
+  for(const [k,label] of channelFields){
+   const v=wanted[k];
+   const value=(k==='rxFreq'||k==='txFreq')&&v?frequency(v,k==='txFreq'):v;
+   if(value!==c[k])throw Error('Zone '+(1+Math.floor(i/100))+', channel '+(i%100+1)+' · '+label+' differs from the workspace.');
+  }
+ }
+ return populated;
+}
+const firmwareId=async io=>{
+ const tag=new TextDecoder().decode(await read(io,0x4856,16));
+ return /^HRV1V(\d+\.\d+\.\d+)<\?F1$/.exec(tag)?.[1]??'unrecognized';
+};
+// Independent read of each populated 32-byte record through Classic's raw
+// storage API. The normal 64-byte CPS read is compared separately above.
+async function checkStorage(io,image,populated,progress){
+ let n=0,legacy=0;
+ for(let o=0;o<32000;o+=32){
+  if(image[o]===255)continue;
+  const data=await read(io,o/32,33);
+  if(data[32]!==165||!image.subarray(o,o+32).every((v,i)=>v===data[i])){
+   throw Error('Channel storage mismatch · zone '+(1+Math.floor(o/3200))+', channel '+(o/32%100+1)+'.');
+  }
+  if(legacyLabel(image,o))legacy++;
+  progress('Checking channel storage',++n,populated);
+ }
+ return legacy;
+}
+export const verifyChannels=(io,root,progress=()=>{})=>session(io,async()=>{
+ const image=await readBlocks(io,channelBlocks,'Comparing channels',progress);
+ const populated=checkChannels(root,image),version=await firmwareId(io);
+ const legacy=version==='0.54.15'?await checkStorage(io,image,populated,progress):null;
+ return {populated,version,legacy};
+});
+
 export async function program(io,{root,baseline,review,progress=()=>{}}){
  return session(io,async()=>{
   const before=await readBlocks(io,addresses,'Checking radio',progress);
   if(baseline&&regions.some(a=>!same(before,baseline,a,length(a))))throw Error('Radio data has changed. Save your edits as DAT and read the radio again.');
   const original=decode(before),after=encode(before,root,original);
+  // A name can compare equal even when the old storage format is still on the radio.
+  // Only relocate existing names on a positively identified Classic 0.54.15 build.
+  let edits=0;
+  for(let i=0;i<32000;i+=32){
+   if(before[i]!==255&&after[i]!==255&&!same(before,after,i,32))edits++;
+  }
+  const version=await firmwareId(io);
+  const migrated=version==='0.54.15'?upgradeLabels(after):0;
+  const populated=checkChannels(root,after);
   const changed=regions.filter(a=>!same(before,after,a,length(a)));
-  if(!changed.length)return {image:before,unchanged:true};
+  if(!changed.length){
+   if(version==='0.54.15')await checkStorage(io,before,populated,progress);
+   return {image:before,unchanged:true,populated,version};
+  }
   let added=0,removed=0,updated=0;
   for(let i=0;i<32000;i+=32){
    if(same(before,after,i,32))continue;
@@ -65,7 +120,8 @@ export async function program(io,{root,baseline,review,progress=()=>{}}){
    else updated++;
   }
   const areas=[...new Set(changed.map(a=>a<0x8000?'Channels':a===0x8000?'VFOs':a<0xa000?'Radio settings':a===0xa000?'DTMF':'Zones'))];
-  if(!await review({before,added,removed,updated,areas}))return {cancelled:true};
+  const summary={added,removed,updated,edits,areas,migrated,populated,version};
+  if(!await review({before,...summary}))return {cancelled:true};
   // Repeat every affected read before sending the first erase-triggering frame.
   const affected=changed.flatMap(blocks);
   const second=await readBlocks(io,affected,'Confirming original data',progress);
@@ -82,9 +138,12 @@ export async function program(io,{root,baseline,review,progress=()=>{}}){
     if((await io.take(1,5000))[0]!==6)throw Error('No acknowledgement at '+addr(a)+'.');
     progress('Writing radio',i+1,writes.length);
    }
-   const verified=await readBlocks(io,affected,'Verifying radio',progress);
-   for(const a of affected)if(!same(verified,after,a,64))throw Error('Readback mismatch at '+addr(a)+'.');
-   return {image:after,blocks:writes.length};
+   const verify=[...new Set([...channelBlocks,...affected])];
+   const verified=await readBlocks(io,verify,'Verifying all channels and written blocks',progress);
+   checkChannels(root,verified);
+   for(const a of verify)if(!same(verified,after,a,64))throw Error('Readback mismatch at '+addr(a)+'.');
+   if(version==='0.54.15')await checkStorage(io,verified,populated,progress);
+   return {image:after,blocks:writes.length,...summary};
   }catch(e){throw Error('Write incomplete or uncertain. Keep the original backup and read the radio before retrying. '+e.message);}
  });
 }

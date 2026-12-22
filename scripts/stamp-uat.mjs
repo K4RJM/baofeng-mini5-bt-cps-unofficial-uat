@@ -84,7 +84,7 @@ app=app.replace(/<li><strong>Save diagnostic report<\/strong>.*?<\/li>/g,'')
  .replace(/\$\('connectionLog'\)\.textContent=log\.join\(.*?\);/,'')
  .replace(/\$\('report'\)\.onclick=\(\)=>save\(JSON\.stringify\(\{build:[^\r\n]*(?=\r?\n)/,'');
 await writeFile('dist/app.mjs',app);
-const wiredModules=live?[]:['f8hp-schema.mjs','f8hp-codec.mjs','f8hp-cable.mjs','f8hp-workspace.mjs','f8hp-fields.mjs','d868uv.mjs','d868uv-workspace.mjs'];
+const wiredModules=live?[]:['f8hp-schema.mjs','f8hp-files.mjs','f8hp-codec.mjs','f8hp-cable.mjs','f8hp-workspace.mjs','f8hp-fields.mjs','d868uv.mjs','d868uv-workspace.mjs'];
 const bluetoothModules=['uat-protocols.mjs','uat-uv32-read.mjs','uat-uv32-write.mjs'];
 for(const file of [...wiredModules,...bluetoothModules,'cps-nrbf.mjs','rt950-native-defaults.mjs','rt950-native.mjs','rt950-models.mjs','rt950-serial.mjs','rt950-import.mjs','rt950-core.mjs','rt950-channels.mjs','rt950-workspace.mjs','rt950-factory.mjs','rt950-forms.mjs','rt950-help.mjs','rt950-sections.mjs','radio-bookmark.mjs','uv32-codec.mjs','uv32-files.mjs','uv32-dat.mjs','uv32-dat-image.mjs','uat-uv32-image.mjs','uat-uv32-serial.mjs','uat-uv32-capture.mjs','uat-uv32-edit.mjs','uat-uv32-help.mjs','uat-uv32-tones.mjs','uv32-ranges.mjs','uv32-keys.mjs','uv32-names.mjs','uv32-pictures.mjs','uv32-book.mjs','uat-uv32-workspace.mjs','uat-uv32-ui.mjs'])await writeFile('dist/'+file,await readFile('scripts/'+file,'utf8'));
 if(!live){

@@ -2,7 +2,9 @@ import {blank,emptyChannel,normalizeChannel,validateName,nameSize,openDat,saveDa
 import {channelFields,vfoFields,scanFields,settings,datExtras,dtmfFields} from './f8hp-fields.mjs';
 import {tones} from './f8hp-schema.mjs';
 import {withCable} from './f8hp/serial.mjs';
-import {program,capture,backup,restore} from './f8hp-cable.mjs';
+import {program,capture,backup,restore,verifyChannels} from './f8hp-cable.mjs';
+import {channelCsv,nativeRows,exactPlacement} from './f8hp-files.mjs';
+import {parseCsv} from './csv-import.mjs';
 import {planBankedImport} from './uv32-files.mjs';
 
 const $=id=>document.getElementById(id);
@@ -44,14 +46,11 @@ function install(){
  dialog.onclose=()=>dialog.remove();dialog.showModal();
 }
 
-function csv(r){
- const quote=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replaceAll('"','""')+'"';
- const rows=[['Zone','Channel','Name','RX MHz','TX MHz','RX Tone','TX Tone','Power','Mode','Scan']];
- r.channelList.forEach((rowsInZone,z)=>rowsInZone.forEach((c,i)=>{
-  if(c.rxFreq)rows.push([r.areaName[z]||'Zone '+(z+1),i+1,c.name,c.rxFreq,c.txFreq||'OFF',c.strRxCtsDcs,c.strTxCtsDcs,
-   ['High','Medium','Low'][c.txPower],c.bandwide?'NFM':'FM',c.scanAdd?'Yes':'No']);
- }));
- return rows.map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n';
+function importList(source){
+ const channels=source.map(c=>({...c,txPower:swapPower(c.txPower)}));
+ return {kind:'csv',format:'BF-F8HP Pro',channels,rows:channels.map((channel,i)=>({
+  line:i+1,sourceName:channel.name,channel,notes:['Zone '+Math.ceil(channel.sourceSlot/100)+' · CH '+pad((channel.sourceSlot-1)%100)]
+ })),emptyRows:0,notes:['Replace keeps original channel positions. Append fills available positions.']};
 }
 async function readFile(file){
  if(file.size>2000000)throw Error('File exceeds the BF-F8HP Pro file size limit.');
@@ -65,7 +64,8 @@ function importChannels(fileTools,root,zone,replace,apply,initialFile){
  const key=c=>JSON.stringify(channelFields.map(([k])=>c[k]));
  fileTools.openChannelAppend({
   mode:replace?'replace':'append',initialFile,capacity:1000,getData:()=>current,
-  bankImport:{label:'Zone',start:zone+1,plan:(now,list,prefs)=>{
+  bankImport:{label:'Zone',allowChannelImages:true,start:zone+1,plan:(now,list,prefs)=>{
+   if(prefs.replacing&&list.length&&list.every(c=>c.sourceSlot))return exactPlacement(list);
    const plan=planBankedImport(now,list,prefs,{zones:10,per:100,label:'Zone',key});
    if(plan.overflow){plan.summary='';plan.error='Select '+plan.overflow+' fewer channels to fit the available slots.';}
    return plan;
@@ -73,8 +73,15 @@ function importChannels(fileTools,root,zone,replace,apply,initialFile){
   readFile:async(file,prefs)=>{
    if(!file.zoneFiles&&/\.(dat|img)$/i.test(file.name)){
     const source=await readFile(file);
-    const channels=source.channelList.flatMap((rows,z)=>rows.flatMap((c,i)=>c.rxFreq?[{...common(c),sourceZone:source.areaName[z],sourceMemberOrder:i}]:[]));
-    return {kind:'csv',format:'BF-F8HP Pro',channels,rows:channels.map((channel,i)=>({line:i+1,sourceName:channel.name,channel,notes:[]})),emptyRows:0,notes:['Radio settings are preserved.']};
+    return importList(source.channelList.flatMap((rows,z)=>rows.flatMap((c,i)=>
+     c.rxFreq?[{...c,sourceZone:source.areaName[z],sourceSlot:z*100+i+1,sourceMemberOrder:i}]:[])));
+   }
+   if(!file.zoneFiles&&/\.(csv|tsv)$/i.test(file.name)&&file.size<=2000000){
+    const text=await file.text();
+    if(/^\uFEFF?"?Zone"?[,;\t]"?Channel"?[,;\t]/.test(text)){
+     const native=nativeRows(parseCsv(text).rows,root.areaName);
+     if(native)return importList(native);
+    }
    }
    const target={...prefs,validateName,model:'BF-F8HP Pro',charset:[[32,126,1]],validateFrequency:value=>{
     try{frequency(value);return '';}catch(e){return e.message;}
@@ -84,6 +91,7 @@ function importChannels(fileTools,root,zone,replace,apply,initialFile){
   onApply:(_,plan)=>{
    const next=structuredClone(root);
    if(replace)next.channelList=blank().channelList;
+   if(plan.zones)for(const [z,name] of plan.zones)next.areaName[z]=name;
    plan.slots.forEach((slot,i)=>{
     const c=common(plan.channels[i]),row=emptyChannel();
     for(const [k] of channelFields)if(c[k]!==undefined)row[k]=c[k];
@@ -101,6 +109,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
  const style=el('style');
  style.textContent='.f8-grid{display:grid;gap:12px 16px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}.f8-grid label{display:grid;gap:4px;min-width:0;font-weight:500;font-size:13px}.f8-grid input,.f8-grid select{width:100%;min-width:0}.f8-panel h3{margin:12px 0}.f8-panel .toolbar>label{display:flex;align-items:center;gap:5px}.f8-panel .toolbar{display:flex;justify-content:flex-start;gap:8px;align-items:center;flex-wrap:wrap}.f8-panel .f8-zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:5px;margin-bottom:10px}.f8-zones button{padding:6px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.f8-zones small{display:block;opacity:.84}.f8-panel td,.f8-panel th{white-space:nowrap}.f8-panel td button{padding:3px 8px}.f8-panel .f8-empty{text-align:center;padding:28px 8px}.f8-panel .f8-empty p{margin:6px 0 14px}.f8-panel dialog{width:min(760px,95vw)}.f8-panel .f8-footer{margin:14px 0 0;justify-content:flex-end}.f8-panel .f8-error{color:var(--danger,#c33434)}';
  document.head.append(style);
+ style.textContent+='.f8-panel td.editable-cell{cursor:pointer}.f8-panel td.editable-cell:hover,.f8-panel td.editable-cell:focus{box-shadow:inset 0 0 0 1px var(--blue,#0969da)}.f8-panel td .inline-control{width:100%;min-width:95px;padding:4px 6px}.f8-panel td [name=name]{min-width:170px}.f8-panel td small{display:block;font-size:11px;white-space:normal}.f8-panel dialog .toolbar{margin-top:12px}';
  const update=()=>{render();refresh();};
  const reset=()=>{tab=tabs[0];zone=0;query='';empty=false;};
  function load(data,name,read=null){
@@ -142,16 +151,26 @@ export function createF8Workspace({run,refresh,message,fileTools}){
  action('CableWrite','↑ Write Cable',()=>{
   if(!baseline&&!confirm('This is a complete configuration. Empty slots will clear matching radio channels. Read the radio first if you want to keep its settings. Continue to review?'))return;
   cable(async io=>{
-   const result=await program(io,{root,baseline,progress,review:async({before,added,updated,removed,areas})=>{
+   const result=await program(io,{root,baseline,progress,review:async({before,added,edits,removed,areas,migrated,populated,version})=>{
     original??=before;
     const copy=await backup(before);
-    if(!confirm('Write BF-F8HP Pro by cable?\n\n'+areas.join(', ')+'\nChannels added '+added+' · changed '+updated+' · deleted '+removed+'\n\nA recovery copy will download. Keep the radio powered on and the cable connected until verification finishes.'))return false;
+    if(!confirm('Write BF-F8HP Pro by cable?\n\n'+areas.join(', ')+'\nChannels added '+added+' · changed '+edits+' · deleted '+removed+'\n'+populated+' programmed channels after writing.\nFirmware '+version+(version==='0.54.15'?'':' · Classic 0.54.15 is needed for 16-byte names.')+(migrated?'\n'+migrated+' existing names will move to Classic 16-byte storage.':'')+'\n\nA recovery copy will download. Keep the radio powered on and the cable connected until verification finishes.'))return false;
     fileTools.save(copy,'BF-F8HP-Pro-before-write.img');return true;
    }});
    if(result.cancelled){message('Cancelled · Nothing written.');return;}
    baseline=result.image;original??=baseline;dirty=false;source='Verified radio';refresh();
-   message(result.unchanged?'The radio already matches the workspace.':'Verified '+result.blocks+' written blocks. Restart the radio normally.');
+   const changed=result.unchanged?0:result.added+result.updated+result.removed;
+   const note=result.unchanged?'No writes. Radio already matches.':(changed?
+    'Wrote '+changed+' channel records ('+result.added+' added, '+result.edits+' edited, '+result.removed+' deleted'+(result.migrated?', '+result.migrated+' names converted':'')+').':
+    'Settings written. No channel records changed.');
+   message(note+' Checked all 1,000 slots · '+result.populated+' programmed · Firmware '+result.version+'. Restart normally, then use Verify channels.');
   });
+ });
+ const verify=()=>cable(async io=>{
+  const {populated,version,legacy}=await verifyChannels(io,root,progress);
+  const detail=legacy===null?'Classic V0.54.15 needed to confirm 16-byte storage.':
+   'Storage checked · '+legacy+' legacy names.';
+  message('All 1,000 channel slots match the workspace · '+populated+' programmed. Firmware '+version+' · '+detail+' Nothing written.');
  });
  input.type='file';input.hidden=true;input.accept='.dat,.img,.csv,.tsv,.hmk,.rdt';document.body.append(input);
  function channels(replace,file){
@@ -167,7 +186,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
  action('SaveDat','↧ Save CPS .dat',()=>run(async()=>{
   fileTools.save(saveDat(root),'BF-F8HP-Pro.dat');dirty=false;message('BF-F8HP Pro DAT exported.');
  }));
- action('Save','↧ Export channels CSV',()=>fileTools.save(csv(root),'BF-F8HP-Pro.csv','text/csv;charset=utf-8'));
+ action('Save','↧ Export channels CSV',()=>fileTools.save(channelCsv(root),'BF-F8HP-Pro.csv','text/csv;charset=utf-8'));
  const saveOriginal=action('Backup','↧ Save original read backup',()=>run(async()=>fileTools.save(await backup(original),originalName)));
  action('Firmware','Firmware + fonts',install);
 
@@ -175,9 +194,9 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   if(heading)parent.append(el('h3',heading));
   const g=el('div',undefined,'f8-grid');parent.append(g);return g;
  }
- function control(g,target,[key,label,choices],onEdit){
+ function control(g,target,[key,label,choices],onEdit,inline=false){
   let lastValue=target[key]??'';
-  const l=el('label',label),value=lastValue;
+  const l=el('label',inline?undefined:label),value=lastValue;
   let input;
   if(typeof choices==='number'){
    input=el('input');input.value=value;input.maxLength=choices;
@@ -220,27 +239,101 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   });
  }
  function edit(i){
-  const c=root.channelList[zone][i],dialog=el('dialog'),form=el('form');
-  const g=grid(form,(c.rxFreq?'Edit':'Add')+' channel '+pad(i)+' · '+root.areaName[zone]);
-  const read=channelFields.map(f=>[f[0],control(g,c,f)]);
-  const error=el('p','','f8-error');error.role='alert';
-  const footer=el('div',undefined,'toolbar f8-footer');
-  const save=el('button','Apply channel','primary');save.type='submit';
-  if(c.rxFreq)footer.append(button('Delete',()=>{
-   if(!confirm('Clear channel '+pad(i)+' from the workspace?'))return;
-   const next=structuredClone(root);next.channelList[zone][i]=emptyChannel();dialog.close();commit(next);
-  }));
-  footer.append(button('Cancel',()=>dialog.close()),save);
-  form.append(error,footer);dialog.append(form);card.append(dialog);
-  form.onsubmit=e=>{
-   e.preventDefault();
-   try{
-    const next=structuredClone(root);
-    next.channelList[zone][i]=normalizeChannel({...c,...Object.fromEntries(read.map(([k,get])=>[k,get()]))},c.name);
-    query='';commit(next);
-   }catch(e){error.textContent=e.message;}
+  const dialog=el('dialog'),form=el('form'),wrap=card.querySelector('.table-wrap');
+  const scroll=wrap.scrollTop;
+  dialog.append(form);card.append(dialog);
+  function populate(){
+   const c=root.channelList[zone][i],start=zone*100+i;
+   form.replaceChildren();
+   const g=grid(form,(c.rxFreq?'Edit':'Add')+' channel '+pad(i)+' · '+(root.areaName[zone]||'Zone '+(zone+1)));
+   const read=channelFields.map(f=>[f[0],control(g,c,f)]);
+   const error=el('p','','f8-error');error.role='alert';
+   const footer=el('div',undefined,'toolbar f8-footer');
+   function save(){
+    try{
+     const values=Object.fromEntries(read.map(([k,get])=>[k,get()]));
+     if(c.rxFreq&&read.every(([k])=>c[k]===values[k]))return true;
+     const row=normalizeChannel({...c,...values},c.name);
+     const next=structuredClone(root);next.channelList[zone][i]=row;
+     commit(next,false);return true;
+    }catch(e){error.textContent=e.message;return false;}
+   }
+   const eligible=root.channelList.flat().flatMap((row,n)=>(
+    (empty||row.rxFreq)&&(!query||Math.floor(n/100)===zone&&matches(row,n%100))?[n]:[]));
+   const nav=el('div',undefined,'toolbar');
+   for(const [text,slot] of [['← Previous',eligible.findLast(n=>n<start)],['Next →',eligible.find(n=>n>start)]]){
+    const b=button(text,()=>{
+     if(slot===undefined||((c.rxFreq||read.some(([k,get])=>get()!==c[k]))&&!save()))return;
+     zone=Math.floor(slot/100);i=slot%100;populate();
+    });
+    b.disabled=slot===undefined;nav.append(b);
+   }
+   nav.append(el('small','Previous and Next apply edits to the workspace.'));
+   if(c.rxFreq)footer.append(button('Delete',()=>{
+    if(!confirm('Clear channel '+pad(i)+' from the workspace?'))return;
+    const next=structuredClone(root);next.channelList[zone][i]=emptyChannel();commit(next,false);dialog.close();
+   }));
+   const apply=el('button','Apply channel','primary');apply.type='submit';
+   footer.append(button('Cancel',()=>dialog.close()),apply);
+   form.append(error,nav,footer);
+   form.onsubmit=e=>{e.preventDefault();if(save()){query='';dialog.close();}};
+  }
+  dialog.onclose=()=>{
+   dialog.remove();update();
+   const area=card.querySelector('.table-wrap');
+   if(area){
+    area.scrollTop=scroll;
+    area.querySelector('[data-f8-channel="'+i+'"]')?.scrollIntoView({block:'nearest'});
+   }
   };
-  dialog.onclose=()=>dialog.remove();dialog.showModal();
+  populate();dialog.showModal();
+ }
+ const matches=(c,i)=>[pad(i),c.name,c.rxFreq,c.txFreq].join(' ').toLowerCase().includes(query.toLowerCase().trim());
+ const display=(c,key)=>({
+  txFreq:c.txFreq||'RX only',name:c.name||'—',txPower:['High','Med','Low'][c.txPower],
+  bandwide:c.bandwide?'NFM':'FM',scanAdd:c.scanAdd?'Yes':'No'
+ })[key]??c[key];
+ function editable(cell,i,column){
+  const field=channelFields[column],key=field[0];
+  const label='Channel '+pad(i)+' '+field[1];
+  const paint=()=>{cell.textContent=display(root.channelList[zone][i],key);};
+  paint();cell.tabIndex=0;cell.className='editable-cell';cell.title=label+' · Click to edit';
+  cell.onkeydown=e=>{if(e.target===cell&&(e.key==='Enter'||e.key==='F2')){e.preventDefault();cell.click();}};
+  cell.onclick=()=>{
+   if(cell.querySelector('input,select'))return;
+   const current=root.channelList[zone][i];
+   cell.replaceChildren();
+   const read=control(cell,current,field,null,true);
+   const input=cell.querySelector('input,select');input.setAttribute('aria-label',label);
+   input.classList.add('inline-control');
+   let done=false;
+   function finish(cancel,keep=false){
+    if(done)return false;
+    if(!cancel&&read()!==current[key]){
+     try{
+      const row=normalizeChannel({...current,[key]:read()},current.name);
+      const next=structuredClone(root);next.channelList[zone][i]=row;
+      commit(next,false);
+     }catch(e){
+      message(label+' · '+e.message);
+      if(keep){input.setCustomValidity(e.message);input.reportValidity();return false;}
+      message(label+' · Edit reverted. '+e.message);
+     }
+    }
+    done=true;paint();return true;
+   }
+   input.onkeydown=e=>{
+    if(!['Enter','Escape','Tab'].includes(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    const next=cell.parentElement.cells[cell.cellIndex+(e.shiftKey?-1:1)];
+    if(!finish(e.key==='Escape',true))return;
+    if(e.key==='Tab'&&next?.classList.contains('editable-cell'))next.click();
+    else cell.focus({preventScroll:true});
+   };
+   input.onblur=()=>finish(false);
+   if(input.tagName==='SELECT')input.onchange=()=>finish(false,true);
+   input.focus({preventScroll:true});input.select?.();
+  };
  }
  function relocate(i){
   const dialog=el('dialog'),g=grid(dialog,'Channel '+pad(i)+' · '+root.channelList[zone][i].name);
@@ -264,16 +357,18 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   dialog.append(bar);card.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
  }
  function renderChannels(){
-  const bar=el('div',undefined,'toolbar'),zones=el('div',undefined,'f8-zones'),list=root.channelList[zone];
+  const bar=el('div',undefined,'toolbar'),zones=el('div',undefined,'f8-zones'),list=()=>root.channelList[zone];
   root.areaName.forEach((name,i)=>{
    const b=button(name||'Zone '+(i+1),()=>{zone=i;query='';render();},i===zone?'primary':'');
    b.title=name;b.setAttribute('aria-pressed',String(i===zone));b.append(el('small','Z'+(i+1)+' · '+count(root.channelList[i])+'/100'));zones.append(b);
   });
   const search=el('input');search.type='search';search.value=query;search.placeholder='Find in zone';search.setAttribute('aria-label',search.placeholder);
-  const first=list.findIndex(c=>!c.rxFreq);
-  const add=()=>first<0?message('Zone full · Choose another zone.'):edit(first);
+  const add=()=>{
+   const first=root.channelList[zone].findIndex(c=>!c.rxFreq);
+   return first<0?message('Zone full · Choose another zone.'):edit(first);
+  };
   const check=el('input'),label=el('label');check.type='checkbox';check.checked=empty;label.append(check,' Show empty');
-  bar.append(search,label,button('＋ Add channel',add,'primary'),button('Manage zones',()=>show('Zones')),button('Replace channels',()=>channels(true)),undoButton());
+  bar.append(search,label,button('＋ Add channel',add,'primary'),button('Manage zones',()=>show('Zones')),button('Replace channels',()=>channels(true)),button('Verify channels',verify),undoButton());
   const wrap=el('div',undefined,'table-wrap');wrap.style.cssText='overflow:auto;min-height:0;flex:1';
   const table=el('table'),head=table.createTHead().insertRow(),tbody=table.createTBody();
   for(const s of ['CH','Name','RX MHz','TX MHz','RX tone','TX tone','Power','Mode','Scan','Actions'])head.append(el('th',s));
@@ -281,12 +376,12 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   wrap.append(table,hint);card.append(zones,bar,wrap);
   function rows(){
    tbody.replaceChildren();hint.replaceChildren();
-   list.forEach((c,i)=>{
+   list().forEach((c,i)=>{
     if(!empty&&!c.rxFreq)return;
-    if(![pad(i),c.name,c.rxFreq,c.txFreq].join(' ').toLowerCase().includes(query.toLowerCase().trim()))return;
-    const tr=tbody.insertRow();tr.insertCell().textContent=pad(i);
+    if(!matches(c,i))return;
+    const tr=tbody.insertRow();tr.dataset.f8Channel=String(i);tr.insertCell().textContent=pad(i);
     if(c.rxFreq){
-     for(const value of [c.name||'—',c.rxFreq,c.txFreq||'RX only',c.strRxCtsDcs,c.strTxCtsDcs,['High','Med','Low'][c.txPower],c.bandwide?'NFM':'FM',c.scanAdd?'Yes':'No'])tr.insertCell().textContent=value;
+     for(let column=0;column<8;column++)editable(tr.insertCell(),i,column);
     }else{const cell=tr.insertCell();cell.colSpan=8;cell.textContent='Empty';}
     const actions=tr.insertCell();actions.append(button(c.rxFreq?'Edit':'Add',()=>edit(i)));
     if(c.rxFreq)actions.append(' ',button('Copy / move',()=>relocate(i)));
@@ -318,7 +413,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
    for(const [title,hint] of [
     ['Read and program','Power on normally. Close the desktop CPS and use Read Cable in Chrome or Edge. Select the programming cable. Keep the original read backup before editing.'],
     ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Classic V0.54.15 fits up to 16 characters (16 encoded bytes) within 156 pixels. Wide letters use more space. Zone names hold 12 bytes. Install V0.54.15 before writing channel names. Leave TX blank for receive only.'],
-    ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. Save DAT for the complete configuration. CSV exports common analog channel fields only.'],
+    ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. Save DAT for the complete configuration. BF-F8HP Pro CSV retains channel settings, occupied zone names and slot numbers. Use Verify channels after restarting to compare against the workspace.'],
     ['Write and verify','Review the channel counts and affected areas. Keep the cable attached until readback completes. A new or imported configuration replaces channels and settings, including empty slots.'],
     ['Firmware + fonts','Use Firmware Update for the experimental NRF build. Check the variant instructions before installation. Ordinary cable programming uses normal power-on mode.']
    ])card.append(el('h3',title),el('p',hint));

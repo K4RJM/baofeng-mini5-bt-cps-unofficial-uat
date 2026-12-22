@@ -120,12 +120,25 @@ function putBcd(b,o,s){
  if(!s){b.fill(0,o,o+4);return;}
  b.set(s.replace('.','').match(/../g).reverse().map(pair=>parseInt(pair,16)),o);
 }
+export function legacyLabel(b,o){
+ return b[o]!==255&&b[o+20]!==255&&b[o+20]!==0&&b.subarray(o+16,o+20).every(v=>v===255);
+}
+// Move the original label bytes without changing any settings or re-encoding text.
+export function upgradeLabels(image){
+ let count=0;
+ for(let o=0;o<32000;o+=32)if(legacyLabel(image,o)){
+  image.copyWithin(o+16,o+20,o+32);
+  image.fill(255,o+28,o+32);
+  count++;
+ }
+ return count;
+}
 function getChannel(b,o){
  if(b[o]===255)return emptyChannel();
  const flags=b[o+15];
  return create('Channel',{rxFreq:bcd(b,o),txFreq:bcd(b,o+4),strRxCtsDcs:getTone(b,o+8),strTxCtsDcs:getTone(b,o+10),
   signalGroup:b[o+12]%20,pttid:b[o+13]%4,txPower:power[b[o+14]%3],bandwide:flags>>6&1,sqMode:flags>>4&3,
-  busyLock:flags>>3&1,scanAdd:flags>>2&1,fhss:flags&1,name:b[o+16]===255?getName(b,o+20,12):getName(b,o+16,16)});
+  busyLock:flags>>3&1,scanAdd:flags>>2&1,fhss:flags&1,name:legacyLabel(b,o)?getName(b,o+20,12):getName(b,o+16,16)});
 }
 function putChannel(b,o,c,old){
  if(channelFields.every(([k])=>c[k]===old[k]))return;
