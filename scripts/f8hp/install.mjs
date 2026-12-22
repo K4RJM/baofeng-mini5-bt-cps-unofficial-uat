@@ -19,9 +19,12 @@ const check = (ok,reason) => { if(!ok)throw Error(reason); };
 export async function hash(data){
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
 }
-export async function validate(image,pack,build=release){
+export async function validateFirmware(image,build=release){
   check(build===release||build===previous,'Unrecognized build.');
   check(image.length===122820 && await hash(image)===build.firmware,'Firmware integrity check failed. Reload UAT.');
+}
+export async function validate(image,pack,build=release){
+  await validateFirmware(image,build);
   check(pack.length===49152 && await hash(pack)===build.fonts,'Font integrity check failed. Reload UAT.');
 }
 function crc(data){
@@ -53,18 +56,26 @@ async function kdh(io,cmd,seq,data){
   check(tail[n+2]===239&&crc([...head.slice(1),...tail.slice(0,n)])===tail[n]*256+tail[n+1],'Invalid bootloader checksum or trailer. Stopped.');
   check(head[1]===cmd&&head[2]===6,'Bootloader rejected command '+cmd+' at block '+seq+'. Stopped.');
 }
-async function flash(io,image,progress,pause){
+async function flash(io,image,progress,pause,weight){
   progress('Checking the bootloader',0);
   await kdh(io,1,0,ascii('BOOTLOADER'));
+  progress('Preparing firmware transfer',0);
   await kdh(io,4,0,bytes(120));
   for(let i=0;i<120;i++){
     const block=new Uint8Array(1024);
     block.set(image.subarray(i*1024,(i+1)*1024));
     await kdh(io,3,i,block);
-    progress('Writing firmware · '+(i+1)+' / 120',.34*(i+1)/120);
+    progress('Writing firmware · '+(i+1)+' / 120',weight*(i+1)/120);
     await pause(20);
   }
+  progress('Waiting for final bootloader acknowledgement',weight);
   await kdh(io,69,0,bytes());
+}
+// Stop at the KDH acknowledgement. No CPS connection or external flash access.
+export async function installFirmware(io,image,progress=()=>{},pause=wait,build=release){
+  await validateFirmware(image,build);
+  await flash(io,image,progress,pause,.99);
+  progress('Firmware acknowledged. Restart the radio normally.',1);
 }
 export async function read(io,address,length){
   const h=bytes(82,address>>8,address,length);
@@ -139,9 +150,9 @@ async function fonts(io,pack,progress,build){
 }
 export async function install(io,image,pack,full,progress=()=>{},pause=wait,build=release){
   await validate(image,pack,build);
-  if(full)await flash(io,image,progress,pause);
+  if(full)await flash(io,image,progress,pause,.34);
   const base=full ? .36 : 0;
-  progress('Connecting to Ham-Rx Classic',base);
+  if(!full)progress('Connecting to Ham-Rx Classic',base);
   await enter(io,full,progress,pause);
   let count,failure;
   try{

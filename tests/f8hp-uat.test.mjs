@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {install,previous,frame,fontFrame} from '../scripts/f8hp/install.mjs';
+import {install,installFirmware,release,previous,frame,fontFrame} from '../scripts/f8hp/install.mjs';
 import {withCable} from '../scripts/f8hp/serial.mjs';
 const fw=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.14_Experimental.kdhx');
 const pack=await readFile('scripts/f8hp/Ham-Rx_V0.54.13_Fonts_110000.bin');
 const noDelay=async()=>{};
 function radio(options={}){
- const chip=Buffer.alloc(49152,255),writes=[],commands=[],pages=[];
+ const chip=Buffer.alloc(49152,255),writes=[],commands=[],pages=[],kdh=[];
  let reply,closed=false;
  const io={
   async write(msg){
@@ -15,13 +15,13 @@ function radio(options={}){
    commands.push(data[0]);
    const text=data.toString('ascii');
    if(data[0]===170){
-    const cmd=data[1];
+    const cmd=data[1];kdh.push(cmd);
     assert.deepEqual(data,Buffer.from(frame(cmd,data[2],data.slice(5,-3))));
     if(cmd===1)assert.equal(data.slice(5,-3).toString(),'BOOTLOADER');
     if(cmd===4)assert.equal(data[5],120);
     if(cmd===3){assert.equal(data[2],pages.length);pages.push(data.slice(5,-3));}
     reply=Buffer.from(frame(cmd,6,[]));
-    if(options.badCRC)reply[6]^=1;
+    if(options.badCRC||cmd===options.rejectAt)reply[6]^=1;
    }else if(text==='PROGRAMBF5RTECHU'||text==='E'||data[0]===83){
     if(text==='E')closed=true;
     if(data[0]===83)assert.equal(data.toString('hex'),'53454e44120d0a0a10030d02110c120a1106040e02090d0000');
@@ -58,8 +58,39 @@ function radio(options={}){
     const b=reply.slice(0,n);reply=reply.slice(n);return b;
   }
  };
- return {io,chip,writes,pages,commands,get closed(){return closed;},run:(full=false)=>install(io,fw,pack,full,()=>{},noDelay)};
+ return {io,chip,writes,pages,commands,kdh,get closed(){return closed;},run:(full=false)=>install(io,fw,pack,full,()=>{},noDelay)};
 }
+test('firmware only ends with the loader ACK on either release and never enters CPS',async()=>{
+ for(const build of [release,previous]){
+  const image=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V'+build.version+'_Experimental.kdhx');
+  const r=radio(),fractions=[];
+  pack.copy(r.chip);
+  await installFirmware(r.io,image,(_,n)=>fractions.push(n),noDelay,build);
+  assert.deepEqual(r.kdh,[1,4,...Array(120).fill(3),69]);
+  assert.deepEqual(r.commands,Array(123).fill(170));
+  assert.deepEqual(Buffer.concat(r.pages).subarray(0,image.length),image);
+  assert.equal(r.writes.length,0);
+  assert.deepEqual(r.chip,pack);
+  assert.equal(fractions[0],0);
+  assert.ok(fractions.slice(0,-1).every((n,i)=>n<=fractions[i+1]&&n<1));
+  assert.equal(fractions.at(-1),1);
+ }
+});
+test('firmware only rejects corrupt or mismatched images before cable I/O',async()=>{
+ const r=radio(),bad=Buffer.from(fw);bad[400]^=1;
+ await assert.rejects(installFirmware(r.io,bad,()=>{},noDelay),/integrity/);
+ await assert.rejects(installFirmware(r.io,fw,()=>{},noDelay,previous),/integrity/);
+ assert.equal(r.commands.length,0);
+});
+test('firmware only never reports completion on a bad initial, block or final ACK',async()=>{
+ for(const rejectAt of [1,4,3,69]){
+  const r=radio({rejectAt}),fractions=[];
+  await assert.rejects(installFirmware(r.io,fw,(_,n)=>fractions.push(n),noDelay),/checksum/);
+  assert.equal(r.kdh.at(-1),rejectAt);
+  assert.ok(r.commands.every(cmd=>cmd===170));
+  assert.ok(fractions.every(n=>n<1));
+ }
+});
 test('BF-F8HP Pro one session programs KDH, checks identity and commits fonts last',async()=>{
  const r=radio();
  assert.equal(await r.run(true),1521);

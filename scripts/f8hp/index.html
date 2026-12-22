@@ -11,6 +11,8 @@ p{margin:.6rem 0 1rem;color:#ccdbec}small,footer{color:#a8bdd3;font-size:14px}
 b{color:#79e5d0}aside{padding:12px 16px;border-left:3px solid #ffc56d;background:#31281f;color:#ffe0a9}
 section{padding:clamp(14px,3vw,24px);margin:20px 0;border-radius:12px;border:1px solid #35516c;background:#102339}
 ol{padding-left:1.4em}li{margin-bottom:6px}button{font:inherit;font-weight:700;background:#72dfc8;color:#041e27;border:0;border-radius:7px;padding:12px 18px;width:100%;cursor:pointer}
+#firmware{margin-top:12px;background:#13314b;color:#bfe6ff;border:1px solid #6fabd4}
+#firmware:hover{background:#1a4366}
 button:focus-visible,summary:focus-visible{outline:3px solid #ffcb78;outline-offset:4px}
 button:hover{filter:brightness(1.08)}button[disabled]{opacity:.55;cursor:wait}
 progress{width:100%;height:14px;accent-color:#64e6c2}output{display:block;margin-top:10px;color:#ace1ff}
@@ -25,8 +27,10 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <div class="line"><strong>Install over USB</strong><small>120 firmware blocks &nbsp;·&nbsp; 48 KiB font pack</small></div>
 <ol><li>Keep a backup and a charged battery. Close other cable apps. Connect the K1 programming cable firmly.</li>
 <li>With the radio off, hold both side keys (SK1 and SK2) while powering on. Release them in update mode.</li>
-<li>Choose Install and select the cable. Leave it connected until verification finishes. Follow any power-cycle prompt.</li></ol>
+<li>Choose an option below and select the cable. Leave it connected until the installer finishes. Follow any power-cycle prompt.</li></ol>
 <button id="full" disabled>My radio shows NRF · Install firmware + fonts</button>
+<button id="firmware" disabled>My radio shows NRF · Install firmware only</button>
+<small>Already have the current fonts? Firmware only skips all font checks and leaves your installed fonts untouched.</small>
 <details><summary>Already on V<span class="version">0.54.14</span>? Install or verify fonts only</summary>
 <p>Start in normal radio mode. This resumes completed blocks and stops on conflicting data. No erasing.</p>
 <button id="fonts" disabled>Install or verify fonts</button></details>
@@ -34,9 +38,9 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <progress max="1" value="0" aria-label="Installation progress"></progress>
 <output role="status" aria-live="polite"></output>
 </section>
-<footer>Use desktop Chrome or Edge with Web Serial. Firmware blocks are acknowledged by the loader. Fonts are read back and verified. Nothing from the radio is uploaded. <a href="./Arimo-OFL.txt">Font license</a></footer>
+<footer>Use desktop Chrome or Edge with Web Serial. Firmware blocks are acknowledged by the loader. Only the two font options read back and verify fonts. Nothing from the radio is uploaded. <a href="./Arimo-OFL.txt">Font license</a></footer>
 </main><script type="module">
-import {install,validate,release as current,previous} from './install.mjs';
+import {install,installFirmware,validateFirmware,release as current,previous} from './install.mjs';
 import {withCable} from './serial.mjs';
 const $=s=>document.querySelector(s);
 const url=new URL(location.href);
@@ -49,7 +53,7 @@ $('#switch').href=url.href;
 $('#switch').textContent='Switch to V'+alternate.version;
 const buttons=document.querySelectorAll('button');
 const output=$('output');
-let busy=false,ready=false,firmware,fonts;
+let busy=false,ready=false,firmware;
 window.isInstalling=()=>busy;
 if(window.parent!==window)document.querySelector('header a').hidden=true;
 function lock(){$('#switch').hidden=busy;for(const button of buttons)button.disabled=busy||!ready;}
@@ -59,21 +63,35 @@ function progress(label,n){
   $('#percent').textContent=Math.floor(n*100)+'%';
 }
 window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue='';}});
-async function start(full){
+async function start(mode){
   if(!ready||busy)return;
   busy=true;lock();output.textContent='';progress('Select the radio cable',0);
   try{
     const port=await navigator.serial.requestPort();
-    await withCable(port,io=>install(io,firmware,fonts,full,progress,undefined,release));
-    output.textContent='Verified V'+release.version+' and the complete font pack.';
+    progress('Opening the cable',0);
+    if(mode==='firmware'){
+      await withCable(port,io=>installFirmware(io,firmware,progress,undefined,release));
+      output.textContent='V'+release.version+' firmware acknowledged. Fonts were left untouched.';
+    }else{
+      progress('Loading the font pack',0);
+      const fonts=await asset('fonts',release.fonts);
+      await withCable(port,io=>install(io,firmware,fonts,mode==='full',progress,undefined,release));
+      output.textContent='Verified V'+release.version+' and the complete font pack.';
+    }
   }catch(e){
     const cancelled=e.name==='NotFoundError';
-    $('#step').textContent=cancelled?'Cable selection cancelled':'Installation stopped';
-    output.textContent=cancelled?'No cable selected.':e.message+' If firmware was already acknowledged, restart normally and use the fonts-only option.';
+    const step=$('#step'),fraction=$('progress').value;
+    let hint='';
+    if(mode==='full'&&fraction>=.35)hint=' Firmware was acknowledged. Restart normally and use the fonts-only option.';
+    else if(mode==='fonts'&&fraction===0&&e.noBytes)hint=' Start the radio in normal mode for fonts only.';
+    else if(mode!=='fonts'&&fraction===0&&e.noBytes)hint=' Check the K1 cable and power on while holding both side keys to enter update mode.';
+    step.textContent=cancelled?'Cable selection cancelled':'Stopped · '+step.textContent;
+    output.textContent=cancelled?'No cable selected.':e.message+hint;
   }finally{busy=false;lock();}
 }
-$('#full').onclick=()=>start(true);
-$('#fonts').onclick=()=>start(false);
+$('#firmware').onclick=()=>start('firmware');
+$('#full').onclick=()=>start('full');
+$('#fonts').onclick=()=>start('fonts');
 async function asset(name,digest){
   const response=await fetch('./'+name+'-'+digest+'.bin',{cache:'no-store',redirect:'error'});
   if(!response.ok)throw Error('The UAT package is unavailable. Reload the page.');
@@ -81,8 +99,8 @@ async function asset(name,digest){
 }
 try{
   if(!navigator.serial)throw Error('Web Serial is unavailable. Open in desktop Chrome or Edge.');
-  [firmware,fonts]=await Promise.all([asset('firmware',release.firmware),asset('fonts',release.fonts)]);
-  await validate(firmware,fonts,release);
-  ready=true;lock();progress('Ready · both files verified',0);
+  firmware=await asset('firmware',release.firmware);
+  await validateFirmware(firmware,release);
+  ready=true;lock();progress('Ready · firmware file verified',0);
 }catch(e){$('#step').textContent='Could not prepare installer';output.textContent=e.message;}
 </script></body></html>
