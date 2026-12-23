@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {install,installFirmware,builds,previous,frame,fontFrame} from '../scripts/f8hp/install.mjs';
 import {withCable} from '../scripts/f8hp/serial.mjs';
-const fw=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.25_Experimental.kdhx');
+const fw=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.26_Experimental.kdhx');
 const pack=await readFile('scripts/f8hp/Ham-Rx_V0.54.13_Fonts_110000.bin');
 const noDelay=async()=>{};
 function radio(options={}){
@@ -31,7 +31,7 @@ function radio(options={}){
    else if(data[0]===82){
     const a=data.readUInt16BE(1);
     let answer;
-    if(a===0x4856)answer=Buffer.from(options.version||'HRV1V0.54.25<?F1');
+    if(a===0x4856)answer=Buffer.from(options.version||'HRV1V0.54.26<?F1');
     else if(a===0x484d)answer=Buffer.from(options.id||'48523501c460150053464450000101ff','hex');
     else{
      assert.ok(a>=0x8800&&a<0x8e00);
@@ -108,7 +108,7 @@ test('previous build keeps its own firmware hash and identity with shared fonts'
  const old=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.13_Experimental.kdhx');
  const r=radio({version:'HRV1V0.54.13<?F1'});
  await assert.rejects(install(r.io,fw,pack,true,()=>{},noDelay,previous),/integrity/);
- await assert.rejects(r.run(),/0.54.25/);
+ await assert.rejects(r.run(),/0.54.26/);
  assert.equal(r.writes.length+r.pages.length,0);
  assert.equal(await install(r.io,old,pack,true,()=>{},noDelay,previous),1521);
  assert.deepEqual(Buffer.concat(r.pages).slice(0,old.length),old);
@@ -165,9 +165,10 @@ import {extendedNames} from '../scripts/f8hp-cable.mjs';
 test('NRF default, pinned rollback and bad pins',()=>{
  const select=q=>selectBuild(new URLSearchParams(q));
  assert.equal(select(''),release);
+ assert.equal(select('build=0.54.25').version,'0.54.25');
  assert.equal(select('build=0.54.24').version,'0.54.24');
  assert.equal(extendedNames(release.version),true);
- for(const q of ['build=','build=0.54.99','build=0.54.24&build=0.54.25'])assert.equal(select(q),undefined);
+ for(const q of ['build=','build=0.54.99','build=0.54.24&build=0.54.26'])assert.equal(select(q),undefined);
 });
 test('full install reports acknowledgement on failed font preflight',async()=>{
  for(const opt of [{model:'OTHER!'},{version:'HRV1V0.54.24<?F1'},{id:'48523501c460140053464450000101ff'}]){
