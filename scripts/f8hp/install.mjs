@@ -26,7 +26,7 @@ export const classic17 = Object.freeze({
   firmware:'6be8de404c5b271fdd46dd66b8b6609b12355048697c7753df1708938984d8da',
   fonts:previous.fonts
 });
-export const release = Object.freeze({
+const classic18 = Object.freeze({
   version:'0.54.18',
   firmware:'5c50b6b61e22147da6161b30805cb9454edb1cc2bd18ac347e9b64eb14d6223d',
   fonts:previous.fonts
@@ -55,7 +55,12 @@ const audioCheck=Object.freeze({
   fonts:previous.fonts,
   diagnostic:true
 });
-export const builds=Object.freeze([release,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+export const release = Object.freeze({
+  version:'0.54.23',
+  firmware:'d8ad037ae2b2f36261665850b6cf3d3b7ec4a765b96eb2ff01932e3b4d6c52eb',
+  fonts:previous.fonts
+});
+export const builds=Object.freeze([release,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
 const ascii = text => new TextEncoder().encode(text);
 const bytes = (...args) => Uint8Array.of(...args);
 const same = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i]);
