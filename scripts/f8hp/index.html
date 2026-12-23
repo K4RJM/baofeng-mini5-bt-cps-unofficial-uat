@@ -20,8 +20,8 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 </style></head><body><main>
 <header><strong>Ham-<b>Rx</b> &nbsp; / &nbsp; UAT</strong><a href="/ham-rx-uat/?radio=bff8hppro">Back to programmer</a></header>
 <h1>BF-F8HP Pro <b>NRF</b></h1>
-<p>Classic V<span class="version">0.54.27</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
-<p><span id="notes">NRF V0.54.27 brings the UV-32 adaptive audio waveform to 72 native one-pixel columns over five seconds, and records reception timestamps in Last Heard. Existing RF audio readings, scan dwell, right-aligned clock and 16-byte channel names are retained. Experimental UAT; physical-radio validation is pending. Back up channels before switching versions.</span> <span id="switch" hidden></span></p>
+<p>Classic V<span class="version">0.54.28</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
+<p><span id="notes">NRF V0.54.28 fixes the flat waveform reported on V0.54.27. It uses the BTECH RF-chip envelope and V0.54.26 measurement thresholds, including the original alternate register, with adaptive scaling. The 72 native one-pixel lines, five-second sweep, Last Heard reception timestamps, existing RF settings, scan dwell and right-aligned clock are retained. Experimental UAT; physical-radio validation is pending. V0.54.26 is the known-working waveform rollback.</span> <span id="switch" hidden></span></p>
 <aside><strong>Experimental · NRF only</strong> — Verify that Radio Info shows NRF. The bootloader cannot distinguish NRFB. Using the wrong build can leave the radio unusable. This build has passed simulation only.</aside>
 <section>
 <div class="line"><strong>Install over USB</strong><small>120 firmware blocks &nbsp;·&nbsp; 48 KiB font pack</small></div>
@@ -31,7 +31,7 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <button id="full" disabled>My radio shows NRF · Install firmware + fonts</button>
 <button id="firmware" disabled>My radio shows NRF · Install firmware only</button>
 <small>Already have the current fonts? Firmware only skips all font checks and leaves your installed fonts untouched.</small>
-<details><summary>Already on V<span class="version">0.54.27</span>? Install or verify fonts only</summary>
+<details><summary>Already on V<span class="version">0.54.28</span>? Install or verify fonts only</summary>
 <p>Start in normal radio mode. This resumes completed blocks and stops on conflicting data. No erasing.</p>
 <button id="fonts" disabled>Install or verify fonts</button></details>
 <p class="line"><small id="step">Preparing installer…</small><small id="percent"></small></p>
@@ -58,6 +58,7 @@ else if(release.version==='0.54.21')$('#notes').textContent='Page diagnostic · 
 else if(release.version==='0.54.20')$('#notes').textContent='Audio diagnostic · Single mode · Hexadecimal. Above waveform, left to right: RSSI register, page readback, full AF register, register 96. Below: AF level, minimum, maximum, last stock ADC0 sample since previous update (FFFF if unavailable). Use V0.54.26 after testing.';
 else if(release.diagnostic)$('#notes').textContent='Audio diagnostic · 16-byte names. In single mode the square beside the waveform alternates brightness with each sample. Blue means zero and green means nonzero. Return to V0.54.26 after testing.';
 
+else if(release.version==='0.54.27')$('#notes').textContent='V0.54.27 has a reported flat RX waveform. Use V0.54.28 for the correction or V0.54.26 for the prior working waveform.';
 else if(release.version==='0.54.26')$('#notes').textContent='V0.54.26 rollback · original waveform, frequency-based Last Heard and shared 16-byte channel names.';
 else if(['0.54.15','0.54.16','0.54.17','0.54.18','0.54.23','0.54.24','0.54.25'].includes(release.version))$('#notes').textContent='Previous release with 16-byte channel names.';
 else if(release!==current)$('#notes').textContent='Previous experimental release. Uses the old 12-byte channel name layout.';
