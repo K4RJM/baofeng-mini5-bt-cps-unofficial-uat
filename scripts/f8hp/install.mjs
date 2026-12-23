@@ -60,12 +60,22 @@ const classic23 = Object.freeze({
   firmware:'d8ad037ae2b2f36261665850b6cf3d3b7ec4a765b96eb2ff01932e3b4d6c52eb',
   fonts:previous.fonts
 });
-export const release = Object.freeze({
+const classic24 = Object.freeze({
   version:'0.54.24',
   firmware:'65432e1e94e68a6e49d73ab2f7972a73d359bc44b63a44f0a48baecf5df693f4',
   fonts:previous.fonts
 });
-export const builds=Object.freeze([release,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+export const release = Object.freeze({
+  version:'0.54.25',
+  firmware:'d857b15494ea24d96898be6b212684a3ded214777ab22f85a0c0e8b77d70bb7f',
+  fonts:previous.fonts
+});
+export const builds=Object.freeze([release,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+export function selectBuild(params){
+  const pins=params.getAll('build');
+  if(!pins.length)return release;
+  if(pins.length===1)return builds.find(b=>b.version===pins[0]);
+}
 const ascii = text => new TextEncoder().encode(text);
 const bytes = (...args) => Uint8Array.of(...args);
 const same = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i]);
@@ -157,15 +167,15 @@ export async function enter(io,afterFlash,progress,pause){
   }
   await io.write(ascii('F'));
   const bands=await io.take(16,2000);
-  check(same(bands,bytes(1,54,1,116,4,0,5,32,2,0,2,96,0,3,80,3)),'Unrecognized BF-F8HP Pro band profile. Nothing written.');
+  check(same(bands,bytes(1,54,1,116,4,0,5,32,2,0,2,96,0,3,80,3)),'Unrecognized BF-F8HP Pro band profile. Check radio identity before retrying.');
   await io.write(ascii('M'));
-  check(same(await io.take(6,2000),ascii('5RTECH')),'Unexpected radio model. Nothing written.');
+  check(same(await io.take(6,2000),ascii('5RTECH')),'Unexpected radio model. Check radio identity before retrying.');
   await io.write(bytes(83,69,78,68,18,13,10,10,16,3,13,2,17,12,18,10,17,6,4,14,2,9,13,0,0));
   check((await io.take(1,2000))[0]===6,'Radio declined programming mode.');
 }
 async function identify(io,build){
   for(let i=0;i<2;i++){
-    check(same(await read(io,0x4856,16),ascii('HRV1V'+build.version+'<?F1')),'This radio needs Ham-Rx NRF V'+build.version+'. Use the full install.');
+    check(same(await read(io,0x4856,16),ascii('HRV1V'+build.version+'<?F1')),'This radio needs Ham-Rx NRF V'+build.version+'. Verify the selected build and radio version.');
     check(same(await read(io,0x484d,16),bytes(72,82,53,1,196,96,21,0,83,70,68,80,0,1,1,255)),'Unexpected storage chip. No further writes.');
   }
 }
@@ -208,6 +218,15 @@ export async function install(io,image,pack,full,progress=()=>{},pause=wait,buil
   if(full)await flash(io,image,progress,pause,.34);
   const base=full ? .36 : 0;
   if(!full)progress('Connecting to Ham-Rx Classic',base);
+  try{
+    return await fontStage(io,pack,full,progress,pause,build,base);
+  }catch(error){
+    if(!full)throw error;
+    const recovery=error.noBytes?' Check the cable and restart normally. Confirm the installed version before resuming fonts.':'';
+    throw new Error('Firmware acknowledged. Font setup stopped. '+error.message+recovery,{cause:error});
+  }
+}
+async function fontStage(io,pack,full,progress,pause,build,base){
   await enter(io,full,progress,pause);
   let count,failure;
   try{

@@ -20,8 +20,8 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 </style></head><body><main>
 <header><strong>Ham-<b>Rx</b> &nbsp; / &nbsp; UAT</strong><a href="/ham-rx-uat/?radio=bff8hppro">Back to programmer</a></header>
 <h1>BF-F8HP Pro <b>NRF</b></h1>
-<p>Classic V<span class="version">0.54.24</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
-<p><span id="notes">Single mode shows a left-to-right audio sweep with fixed level steps below the S-meter. Zone scan display, three recent calls, GPS clock and large channel names up to 16 characters (156 px). Back up channels before switching versions. Older firmware uses a different channel name layout.</span> <span id="switch" hidden></span></p>
+<p>Classic V<span class="version">0.54.25</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
+<p><span id="notes">NRF V0.54.25 recalibrates the single-mode audio sweep and smooths the SQL 1 correction near its lower limit. Zone scan display, three recent calls, GPS clock and large channel names up to 16 characters (156 px). Back up channels before switching versions. Older firmware uses a different channel name layout.</span> <span id="switch" hidden></span></p>
 <aside><strong>Experimental · NRF only</strong> — Verify that Radio Info shows NRF. The bootloader cannot distinguish NRFB. Using the wrong build can leave the radio unusable. This build has passed simulation only.</aside>
 <section>
 <div class="line"><strong>Install over USB</strong><small>120 firmware blocks &nbsp;·&nbsp; 48 KiB font pack</small></div>
@@ -31,7 +31,7 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <button id="full" disabled>My radio shows NRF · Install firmware + fonts</button>
 <button id="firmware" disabled>My radio shows NRF · Install firmware only</button>
 <small>Already have the current fonts? Firmware only skips all font checks and leaves your installed fonts untouched.</small>
-<details><summary>Already on V<span class="version">0.54.24</span>? Install or verify fonts only</summary>
+<details><summary>Already on V<span class="version">0.54.25</span>? Install or verify fonts only</summary>
 <p>Start in normal radio mode. This resumes completed blocks and stops on conflicting data. No erasing.</p>
 <button id="fonts" disabled>Install or verify fonts</button></details>
 <p class="line"><small id="step">Preparing installer…</small><small id="percent"></small></p>
@@ -40,18 +40,25 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 </section>
 <footer>Use desktop Chrome or Edge with Web Serial. Firmware blocks are acknowledged by the loader. Only the two font options read back and verify fonts. Nothing from the radio is uploaded. <a href="./Arimo-OFL.txt">Font license</a></footer>
 </main><script type="module">
-import {install,installFirmware,validateFirmware,release as current,builds} from './install.mjs';
+import {install,installFirmware,validateFirmware,release as current,builds,selectBuild} from './install.mjs';
 import {withCable} from './serial.mjs';
 const $=s=>document.querySelector(s);
 const url=new URL(location.href);
-const release=builds.find(b=>b.version===url.searchParams.get('build'))??current;
+const release=selectBuild(url.searchParams);
+if(!release){
+  for(const el of document.querySelectorAll('.version'))el.textContent='—';
+  $('#step').textContent='Installation disabled';
+  $('#notes').textContent='Unknown or ambiguous build. Select an available NRF version.';
+  $('output').textContent='No firmware selected. No radio connection attempted.';
+  throw Error('Invalid build selection');
+}
 for(const el of document.querySelectorAll('.version'))el.textContent=release.version;
 if(release.version==='0.54.22')$('#notes').textContent='BK4819 audio test · Single mode · Hexadecimal. Above waveform from left to right are chip ID, AF input, full register 6F and voice output 64. Below are plotted level, minimum, maximum and passive ADC0 (FFFF if unavailable). The meter only reads RF registers.';
-else if(release.version==='0.54.21')$('#notes').textContent='Page diagnostic · Single mode · Hexadecimal. Above waveform from left to right are chip ID, register 90, full AF register and register 94. Below are AF level, minimum, maximum and passive ADC0 (FFFF if unavailable). Return to V0.54.24 after testing.';
-else if(release.version==='0.54.20')$('#notes').textContent='Audio diagnostic · Single mode · Hexadecimal. Above waveform, left to right: RSSI register, page readback, full AF register, register 96. Below: AF level, minimum, maximum, last stock ADC0 sample since previous update (FFFF if unavailable). Use V0.54.24 after testing.';
-else if(release.diagnostic)$('#notes').textContent='Audio diagnostic · 16-byte names. In single mode the square beside the waveform alternates brightness with each sample. Blue means zero and green means nonzero. Return to V0.54.24 after testing.';
+else if(release.version==='0.54.21')$('#notes').textContent='Page diagnostic · Single mode · Hexadecimal. Above waveform from left to right are chip ID, register 90, full AF register and register 94. Below are AF level, minimum, maximum and passive ADC0 (FFFF if unavailable). Return to V0.54.25 after testing.';
+else if(release.version==='0.54.20')$('#notes').textContent='Audio diagnostic · Single mode · Hexadecimal. Above waveform, left to right: RSSI register, page readback, full AF register, register 96. Below: AF level, minimum, maximum, last stock ADC0 sample since previous update (FFFF if unavailable). Use V0.54.25 after testing.';
+else if(release.diagnostic)$('#notes').textContent='Audio diagnostic · 16-byte names. In single mode the square beside the waveform alternates brightness with each sample. Blue means zero and green means nonzero. Return to V0.54.25 after testing.';
 
-else if(['0.54.15','0.54.16','0.54.17','0.54.18','0.54.23'].includes(release.version))$('#notes').textContent='Previous release with 16-byte channel names.';
+else if(['0.54.15','0.54.16','0.54.17','0.54.18','0.54.23','0.54.24'].includes(release.version))$('#notes').textContent='Previous release with 16-byte channel names.';
 else if(release!==current)$('#notes').textContent='Previous experimental release. Uses the old 12-byte channel name layout.';
 for(const alternate of builds){
   if(alternate===release||alternate.diagnostic)continue;
@@ -92,8 +99,7 @@ async function start(mode){
     const cancelled=e.name==='NotFoundError';
     const step=$('#step'),fraction=$('progress').value;
     let hint='';
-    if(mode==='full'&&fraction>=.35)hint=' Firmware was acknowledged. Restart normally and use the fonts-only option.';
-    else if(mode==='fonts'&&fraction===0&&e.noBytes)hint=' Start the radio in normal mode for fonts only.';
+    if(mode==='fonts'&&fraction===0&&e.noBytes)hint=' Start the radio in normal mode for fonts only.';
     else if(mode!=='fonts'&&fraction===0&&e.noBytes)hint=' Check the K1 cable and power on while holding both side keys to enter update mode.';
     step.textContent=cancelled?'Cable selection cancelled':'Stopped · '+step.textContent;
     output.textContent=cancelled?'No cable selected.':e.message+hint;
