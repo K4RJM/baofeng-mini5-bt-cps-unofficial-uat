@@ -49,7 +49,13 @@ const pageCheck=Object.freeze({
   fonts:previous.fonts,
   diagnostic:true
 });
-export const builds=Object.freeze([release,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+const audioCheck=Object.freeze({
+  version:'0.54.22',
+  firmware:'4206ae5c31bc8ed45ed1580f99a4ff03f38e0ff752034a083137453020b47e41',
+  fonts:previous.fonts,
+  diagnostic:true
+});
+export const builds=Object.freeze([release,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
 const ascii = text => new TextEncoder().encode(text);
 const bytes = (...args) => Uint8Array.of(...args);
 const same = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i]);
