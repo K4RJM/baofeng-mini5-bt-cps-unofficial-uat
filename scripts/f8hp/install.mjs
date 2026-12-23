@@ -43,7 +43,13 @@ const readings=Object.freeze({
   fonts:previous.fonts,
   diagnostic:true
 });
-export const builds=Object.freeze([release,readings,probe,classic17,classic16,classic15,classic14,previous]);
+const pageCheck=Object.freeze({
+  version:'0.54.21',
+  firmware:'7560adb0f305bb80b71322163f514505255c5a784c7d995a767d2ed48933f5ff',
+  fonts:previous.fonts,
+  diagnostic:true
+});
+export const builds=Object.freeze([release,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
 const ascii = text => new TextEncoder().encode(text);
 const bytes = (...args) => Uint8Array.of(...args);
 const same = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i]);

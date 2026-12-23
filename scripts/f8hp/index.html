@@ -46,7 +46,8 @@ const $=s=>document.querySelector(s);
 const url=new URL(location.href);
 const release=builds.find(b=>b.version===url.searchParams.get('build'))??current;
 for(const el of document.querySelectorAll('.version'))el.textContent=release.version;
-if(release.version==='0.54.20')$('#notes').textContent='Audio diagnostic · Single mode · Hexadecimal. Above waveform, left to right: RSSI register, page readback, full AF register, register 96. Below: AF level, minimum, maximum, last stock ADC0 sample since previous update (FFFF if unavailable). Use V0.54.18 after testing.';
+if(release.version==='0.54.21')$('#notes').textContent='Page diagnostic · Single mode · Hexadecimal. Above waveform from left to right are chip ID, register 90, full AF register and register 94. Below are AF level, minimum, maximum and passive ADC0 (FFFF if unavailable). Return to V0.54.18 after testing.';
+else if(release.version==='0.54.20')$('#notes').textContent='Audio diagnostic · Single mode · Hexadecimal. Above waveform, left to right: RSSI register, page readback, full AF register, register 96. Below: AF level, minimum, maximum, last stock ADC0 sample since previous update (FFFF if unavailable). Use V0.54.18 after testing.';
 else if(release.diagnostic)$('#notes').textContent='Audio diagnostic · 16-byte names. In single mode the square beside the waveform alternates brightness with each sample. Blue means zero and green means nonzero. Return to V0.54.18 after testing.';
 
 else if(['0.54.15','0.54.16','0.54.17'].includes(release.version))$('#notes').textContent='Previous release with 16-byte channel names.';
