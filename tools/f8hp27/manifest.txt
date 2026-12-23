@@ -1,0 +1,45 @@
+01178 0117c b.w start_hook
+05bf0 05c80 wave_update
+06269 06270 version
+063c0 063c4 b.w heard_log
+063c4 0642c format_clock
+0642c 0647e audio_take
+077d0 077d4 relocated resource pointer
+0bfa8 0bfac bl poll_wrapper
+132a8 132ac b.w tick_hook
+1b4bc 1b4c3 version
+1bf61 1bf68 version
+1d058 1d05f version
+1d19c 1d1a0 relocated resource pointer
+1d4d4 1d4d8 relocated resource pointer
+1d4dc 1d4e0 relocated resource pointer
+1d4e4 1d4e8 relocated resource pointer
+1d4e8 1d4ec relocated resource pointer
+1d4ec 1d4f0 relocated resource pointer
+1d608 1d60c relocated resource pointer
+1d60c 1d610 relocated resource pointer
+1d610 1d614 relocated resource pointer
+1d614 1d618 relocated resource pointer
+1d618 1d61c relocated resource pointer
+1d650 1d654 relocated resource pointer
+1d69c 1d790 panel
+1d790 1d7e2 expand
+1d7e4 1d808 start_hook
+1d8d8 1dc98 compressed UI resources
+1dc98 1dce0 heard_draw
+1dce0 1dd24 wave_tick
+1dd24 1dd54 wave_reset
+1deb4 1dedc scan_active
+1df0c 1df38 capture_clock
+1df68 1df8a header_clock
+1df8c 1dff0 audio_poll
+1e268 1e26c relocated resource pointer
+1e3e4 1e3e8 relocated resource pointer
+1e8d4 1e8d8 relocated resource pointer
+1e8d8 1e8dc relocated resource pointer
+1e938 1e93c relocated resource pointer
+1e96c 1e970 relocated resource pointer
+1ed80 1ee84 heard_log
+1ee84 1ee9c clear_rows
+1efc4 1efe4 poll_wrapper
+1efe4 1f000 tick_hook

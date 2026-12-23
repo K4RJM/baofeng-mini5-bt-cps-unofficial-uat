@@ -70,12 +70,18 @@ const classic25 = Object.freeze({
   firmware:'d857b15494ea24d96898be6b212684a3ded214777ab22f85a0c0e8b77d70bb7f',
   fonts:previous.fonts
 });
-export const release = Object.freeze({
+const classic26 = Object.freeze({
   version:'0.54.26',
   firmware:'d485ded0eca581a7b2a352b53977f2bf8a10ca240a673fe79f98c126c776a6dd',
   fonts:previous.fonts
 });
-export const builds=Object.freeze([release,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+export const release = Object.freeze({
+  version:'0.54.27',
+  firmware:'f4a428e039254f027ce6a3a958e29c4b57f50fa102dbdc72893464c4f68aa953',
+  size:122880,
+  fonts:previous.fonts
+});
+export const builds=Object.freeze([release,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
 export function selectBuild(params){
   const pins=params.getAll('build');
   if(!pins.length)return release;
@@ -91,7 +97,7 @@ export async function hash(data){
 }
 export async function validateFirmware(image,build=release){
   check(builds.includes(build),'Unrecognized build.');
-  check(image.length===122820 && await hash(image)===build.firmware,'Firmware integrity check failed. Reload UAT.');
+  check(image.length===(build.size??122820) && await hash(image)===build.firmware,'Firmware integrity check failed. Reload UAT.');
 }
 export async function validate(image,pack,build=release){
   await validateFirmware(image,build);
