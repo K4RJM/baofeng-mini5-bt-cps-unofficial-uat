@@ -99,7 +99,7 @@ const classic30 = Object.freeze({
   size:122880,
   fonts:previous.fonts
 });
-export const release = Object.freeze({
+const classic31 = Object.freeze({
   version:'0.54.31',
   firmware:'f67528822b5b69417faee1bf704b487e48ab59676c459ffc87928667ee44d66e',
   size:122880,
@@ -111,7 +111,8 @@ const scanFix=Object.freeze({
   size:122880,
   fonts:previous.fonts
 });
-export const builds=Object.freeze([release,scanFix,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+export const release=Object.freeze({version:'0.54.33',firmware:'ac6bcad7909be712671589d4d00b713396c05308c90b2c3ee899700dd90f9e22',size:122880,fonts:previous.fonts});
+export const builds=Object.freeze([release,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
 export function selectBuild(params){
   const pins=params.getAll('build');
   if(!pins.length)return release;

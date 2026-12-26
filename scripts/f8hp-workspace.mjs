@@ -163,7 +163,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   }else if(comparison)status='All 1,000 channel records match the last write.';
   const tag='Radio read · '+(version==='unrecognized'?'Unknown firmware':'V'+version);
   load(data,tag,image);
-  const format=warning?warning:legacy===null?'16-byte names require Classic V0.54.15–V0.54.32.':
+  const format=warning?warning:legacy===null?'16-byte names require Classic V0.54.15–V0.54.33.':
    legacy?legacy+' legacy names. Write Cable converts them to 16-byte storage.':'16-byte storage checked.';
   message([status,tag+' · '+count(data.channelList.flat())+' channels loaded.',format,'A · '+mode('A')+' / B · '+mode('B')].filter(Boolean).join(' '));
  }));
@@ -187,13 +187,13 @@ export function createF8Workspace({run,refresh,message,fileTools}){
     'Wrote '+changed+' channel records ('+result.added+' added, '+result.edits+' edited, '+result.removed+' deleted'+(result.migrated?', '+result.migrated+' names converted':'')+').':
     'Settings written. No channel records changed.');
    const next=extendedNames(result.version)?'Restart normally, then use Read Cable in this tab.':
-    '16-byte name display unconfirmed. Install Classic V0.54.15–V0.54.32 and check again.';
+    '16-byte name display unconfirmed. Install Classic V0.54.15–V0.54.33 and check again.';
    message(note+' Checked all 1,000 slots · '+result.populated+' programmed · Firmware '+result.version+'. '+next);
   });
  });
  const verify=()=>cable(async io=>{
   const {populated,version,legacy}=await verifyChannels(io,root,progress,lastWrite);
-  const detail=legacy===null?'Classic V0.54.15–V0.54.32 needed to confirm 16-byte storage.':
+  const detail=legacy===null?'Classic V0.54.15–V0.54.33 needed to confirm 16-byte storage.':
    'Storage checked · '+legacy+' legacy names.';
   message('All 1,000 channel slots match the workspace · '+populated+' programmed. Firmware '+version+' · '+detail+' Nothing written.');
  });
@@ -441,7 +441,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   if(tab==='Radio & help'){
    for(const [title,hint] of [
     ['Read and program','Power on normally. Close the desktop CPS and use Read Cable in Chrome or Edge. Select the programming cable. Keep the original read backup before editing.'],
-    ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Classic V0.54.15–V0.54.32 fits up to 16 characters (16 encoded bytes) within 156 pixels. Wide letters use more space. Zone names hold 12 bytes. Install V0.54.15–V0.54.32 before writing channel names. Leave TX blank for receive only.'],
+    ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Classic V0.54.15–V0.54.33 fits up to 16 characters (16 encoded bytes) within 156 pixels. Wide letters use more space. Zone names hold 12 bytes. Install V0.54.15–V0.54.33 before writing channel names. Leave TX blank for receive only.'],
     ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. UV-32 CHIRP IMG and CPS DAT open a channel preview. Replace keeps the UV-32 slots and occupied zone names. Save DAT for the complete configuration. BF-F8HP Pro CSV retains channel settings, occupied zone names and slot numbers. After restarting, use Read Cable in this tab to compare with your last write. Verify channels compares with the current workspace. Import your saved DAT to compare after reopening the page.'],
     ['Write and verify','Write Cable starts when you select the port. Keep the cable attached through verification. A recovery copy of the original data downloads after the session. A new or imported configuration replaces channels and settings, including empty slots.'],
     ['Firmware + fonts','Use Firmware Update for the experimental NRF build. Check the variant instructions before installation. Ordinary cable programming uses normal power-on mode.']
