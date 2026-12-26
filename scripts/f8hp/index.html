@@ -37,7 +37,7 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 </div>
 </fieldset>
 <div role="status" aria-live="polite">
-<aside id="unavailable" hidden><strong>NRFB firmware is not available yet.</strong> This radio needs a separate Ham-Rx build. Installing NRF firmware could leave it unusable. No cable connection is needed.</aside>
+<aside id="unavailable" hidden><strong>NRFB firmware is not available yet.</strong> This radio needs a separate Ham-Rx build. Installing NRF firmware could leave it unusable. To help compare variants without flashing, open Tools &amp; Info in the programmer and choose Diagnostics.</aside>
 <aside id="invalid" hidden>Unknown or ambiguous NRF build. Reopen Firmware Update from the programmer to use the current version.</aside>
 </div>
 <div id="package" hidden>
@@ -59,12 +59,17 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <p class="line"><small id="step">Preparing installer…</small><small id="percent"></small></p>
 <progress max="1" value="0" aria-label="Installation progress"></progress>
 <output role="status" aria-live="polite"></output>
+<div id="report" hidden>
+<p id="request"></p>
+<div id="preview"></div>
+</div>
 </section>
 </div>
 <footer>Use desktop Chrome or Edge with Web Serial. <span id="verification" hidden>The loader acknowledges firmware blocks. Only the two font options read back and verify fonts. </span>Nothing from the radio is uploaded. <a href="./Arimo-OFL.txt">Font license</a></footer>
 </main><script type="module">
 import {install,installFirmware,validateFirmware,release as current,builds,selectBuild} from './install.mjs';
 import {withCable} from './serial.mjs';
+import {diagnostic,reportPanel} from './diagnostics.mjs';
 const $=s=>document.querySelector(s);
 function describeBuild(release){
   const url=new URL(location.href);
@@ -93,7 +98,7 @@ function describeBuild(release){
     $('#versions').append(link);
   }
 }
-const buttons=document.querySelectorAll('button');
+const buttons=document.querySelectorAll('#full,#fonts,#firmware');
 const output=$('output');
 let busy=false,ready=false,firmware,release,request=0;
 const variant=()=>$('input[name="variant"]:checked')?.value;
@@ -113,17 +118,20 @@ function progress(label,n){
 window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue='';}});
 async function start(mode){
   if(!ready||busy||!release||release!==selectedBuild())return;
+  const session={},hardware=variant();
+  $('#report').hidden=true;
   busy=true;lock();output.textContent='';progress('Select the radio cable',0);
   try{
     const port=await navigator.serial.requestPort();
     progress('Opening the cable',0);
     if(mode==='firmware'){
-      await withCable(port,io=>installFirmware(io,firmware,progress,undefined,release));
+      await withCable(port,io=>installFirmware(io,firmware,progress,undefined,release,session));
       output.textContent='V'+release.version+' firmware acknowledged. Fonts were left untouched.';
     }else{
       progress('Loading the font pack',0);
       const fonts=await asset('fonts',release.fonts);
-      await withCable(port,io=>install(io,firmware,fonts,mode==='full',progress,undefined,release));
+      await withCable(port,io=>install(io,firmware,fonts,mode==='full',progress,undefined,release,session));
+      session.verified=true;
       output.textContent='Verified V'+release.version+' and the complete font pack.';
     }
   }catch(e){
@@ -134,7 +142,18 @@ async function start(mode){
     else if(mode!=='fonts'&&fraction===0&&e.noBytes)hint=' Check the K1 cable and power on while holding both side keys to enter update mode.';
     step.textContent=cancelled?'Cable selection cancelled':'Stopped · '+step.textContent;
     output.textContent=cancelled?'No cable selected.':e.message+hint;
-  }finally{busy=false;lock();}
+  }finally{
+    busy=false;lock();
+    if(session.flash){
+      const report=diagnostic(hardware,session.flash.payloadHex,{...session,mode,build:release});
+      window.latestFlashDiagnostic=report;
+      $('#request').textContent=hardware==='NRFB'
+        ?'Help test NRFB support. After restarting, please save the report and share it with K4RJM.'
+        :'You can save a report here or in Tools & Info during this session.';
+      $('#preview').replaceChildren(reportPanel(report));
+      $('#report').hidden=false;
+    }
+  }
 }
 $('#firmware').onclick=()=>start('firmware');
 $('#full').onclick=()=>start('full');
@@ -147,6 +166,7 @@ async function asset(name,digest){
 async function chooseVariant(){
   if(busy)return;
   const id=++request;
+  $('#report').hidden=true;
   ready=false;
   firmware=undefined;
   release=selectedBuild();

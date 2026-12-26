@@ -2,6 +2,8 @@ import {blank,emptyChannel,normalizeChannel,validateName,nameSize,openDat,saveDa
 import {channelFields,vfoFields,scanFields,settings,datExtras,dtmfFields} from './f8hp-fields.mjs';
 import {tones} from './f8hp-schema.mjs';
 import {withCable} from './f8hp/serial.mjs';
+import {checkLoader} from './f8hp/install.mjs';
+import {diagnostic,reportPanel} from './f8hp/diagnostics.mjs';
 import {extendedNames,program,readRadio,backup,restore,verifyChannels} from './f8hp-cable.mjs';
 import {channelCsv,nativeRows,exactPlacement,uv32Source} from './f8hp-files.mjs';
 import {parseCsv} from './csv-import.mjs';
@@ -23,14 +25,14 @@ function select(items,value,label){
  if(!Object.hasOwn(items,value))s.add(new Option('Stored value '+value,value));
  s.value=String(value);return s;
 }
-const tabs=['Channels','Zones','Radio','Display & audio','Keys & GPS','VFO A / B','DTMF','Radio & help'];
+const tabs=['Channels','Zones','Radio','Display & audio','Keys & GPS','VFO A / B','DTMF','Tools & Info','Radio & help'];
 const count=rows=>rows.filter(c=>c.rxFreq).length;
 const pad=i=>String(i+1).padStart(3,'0');
 const swapPower=n=>[0,2,1][n];
 const originalName='BF-F8HP-Pro-original.img';
 const allFF=new Uint8Array(65536).fill(255);
 
-function install(){
+function install(onReport){
  const dialog=el('dialog'),frame=el('iframe');
  const url=new URL('./f8hp/',import.meta.url);url.search=new URL(import.meta.url).search;
  frame.title='BF-F8HP Pro · Firmware and font installer';frame.src=url.href;
@@ -43,7 +45,13 @@ function install(){
  bar.append(title,button('Close',()=>dialog.requestClose?dialog.requestClose():busy()?null:dialog.close()));
  dialog.append(bar,frame);document.body.append(dialog);
  dialog.oncancel=e=>{if(busy()){e.preventDefault();title.textContent='Wait for the installer to finish before closing.';}};
- dialog.onclose=()=>dialog.remove();dialog.showModal();
+ dialog.onclose=()=>{
+  try{
+   const report=frame.contentWindow?.latestFlashDiagnostic;
+   if(report)onReport(structuredClone(report));
+  }finally{dialog.remove();}
+ };
+ dialog.showModal();
 }
 
 function importList(source){
@@ -217,7 +225,39 @@ export function createF8Workspace({run,refresh,message,fileTools}){
  }));
  action('Save','↧ Export channels CSV',()=>fileTools.save(channelCsv(root),'BF-F8HP-Pro.csv','text/csv;charset=utf-8'));
  const saveOriginal=action('Backup','↧ Save original read backup',()=>run(async()=>fileTools.save(await backup(original),originalName)));
- action('Firmware','Firmware + fonts',install);
+ let lastFlash=null,lastCheck=null;
+ action('Firmware','Firmware + fonts',()=>install(report=>{
+  lastFlash=report;
+  message(report.selectedVariant+' · Latest firmware transfer report available in Tools & Info.');
+  if(tab==='Tools & Info')render();
+ }));
+
+ function diagnostics(){
+  card.append(el('h3','Diagnostics'),
+   el('p','Compare NRF and NRFB bootloader replies without installing firmware. Reports stay in this tab until reload. Save a JSON file to share it with K4RJM.'));
+  if(lastFlash){
+   card.append(el('h3','Last UAT firmware transfer'),reportPanel(lastFlash),el('hr'));
+  }
+  card.append(el('h3','Check the bootloader'),
+   el('p','1. With the radio off, hold 8 while turning it on. Choose the exact letters shown. NRFB-YP07 means NRFB.'));
+  const variant=select({'':'Choose a variant',NRF:'NRF',NRFB:'NRFB'},'','Radio variant');
+  variant.autocomplete='off';
+  const check=button('Read bootloader reply',()=>{
+   const selected=variant.value;
+   if(!selected){message('Choose the version shown by the radio first.');variant.focus();return;}
+   cable(async io=>{
+    const payload=await checkLoader(io);
+    lastCheck=diagnostic(selected,payload);
+    if(active&&tab==='Tools & Info')render();
+    message(selected+' · Bootloader replied. Turn the radio off and restart normally. Nothing written.');
+   });
+  },'primary');
+  const bar=el('div',undefined,'toolbar');
+  bar.append(variant,check);
+  card.append(el('p','2. Power off. Connect the K1 cable. Hold both side keys (SK1 and SK2) while powering on. Choose Read bootloader reply and select your cable.'),
+   el('p','3. Restart normally after the check. Only the handshake is sent. No firmware, fonts, channels or settings are changed.'),bar);
+  if(lastCheck)card.append(el('hr'),el('h3','Last bootloader check'),reportPanel(lastCheck));
+ }
 
  function grid(parent,heading){
   if(heading)parent.append(el('h3',heading));
@@ -438,6 +478,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   card=el('section',undefined,'card f8-panel'+(tab==='Channels'?' channel-card':''));
   $('content').replaceChildren(card);
   if(tab==='Channels'){renderChannels();return;}
+  if(tab==='Tools & Info'){diagnostics();return;}
   if(tab==='Radio & help'){
    for(const [title,hint] of [
     ['Read and program','Power on normally. Close the desktop CPS and use Read Cable in Chrome or Edge. Select the programming cable. Keep the original read backup before editing.'],

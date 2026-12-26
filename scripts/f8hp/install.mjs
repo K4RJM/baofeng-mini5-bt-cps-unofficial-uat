@@ -160,14 +160,19 @@ async function kdh(io,cmd,seq,data){
   await io.write(frame(cmd,seq,data));
   const head=await io.take(5,timeout);
   const n=head[3]*256+head[4];
-  check(head[0]===170&&n<=64,'Unexpected bootloader response. Check NRF update mode.');
+  check(head[0]===170&&n<=64,'Unexpected bootloader response. Check update mode.');
   const tail=await io.take(n+3,1500);
   check(tail[n+2]===239&&crc([...head.slice(1),...tail.slice(0,n)])===tail[n]*256+tail[n+1],'Invalid bootloader checksum or trailer. Stopped.');
   check(head[1]===cmd&&head[2]===6,'Bootloader rejected command '+cmd+' at block '+seq+'. Stopped.');
+  if(cmd===1)return Array.from(tail.subarray(0,n),b=>b.toString(16).padStart(2,'0')).join('');
 }
-async function flash(io,image,progress,pause,weight){
+// Non-programming probe. Never send a transfer count, data or finalization.
+export async function checkLoader(io){
+  return kdh(io,1,0,ascii('BOOTLOADER'));
+}
+async function flash(io,image,progress,pause,weight,session){
   progress('Checking the bootloader',0);
-  await kdh(io,1,0,ascii('BOOTLOADER'));
+  const payloadHex=await checkLoader(io);
   progress('Preparing firmware transfer',0);
   await kdh(io,4,0,bytes(120));
   for(let i=0;i<120;i++){
@@ -179,11 +184,14 @@ async function flash(io,image,progress,pause,weight){
   }
   progress('Waiting for final bootloader acknowledgement',weight);
   await kdh(io,69,0,bytes());
+  // Only commit evidence after the final validated ACK. No additional cable traffic.
+  if(session)session.flash={payloadHex,blocksAcknowledged:120,finalAck:true};
 }
 // Stop at the KDH acknowledgement. No CPS connection or external flash access.
-export async function installFirmware(io,image,progress=()=>{},pause=wait,build=release){
+export async function installFirmware(io,image,progress=()=>{},pause=wait,build=release,session){
+  if(session)delete session.flash;
   await validateFirmware(image,build);
-  await flash(io,image,progress,pause,.99);
+  await flash(io,image,progress,pause,.99,session);
   progress('Firmware acknowledged. Restart the radio normally.',1);
 }
 export async function read(io,address,length){
@@ -257,9 +265,10 @@ async function fonts(io,pack,progress,build){
   check(await hash(verify)===build.fonts,'Final font check failed.');
   return changed.length;
 }
-export async function install(io,image,pack,full,progress=()=>{},pause=wait,build=release){
+export async function install(io,image,pack,full,progress=()=>{},pause=wait,build=release,session){
+  if(session)delete session.flash;
   await validate(image,pack,build);
-  if(full)await flash(io,image,progress,pause,.34);
+  if(full)await flash(io,image,progress,pause,.34,session);
   const base=full ? .36 : 0;
   if(!full)progress('Connecting to Ham-Rx Classic',base);
   try{

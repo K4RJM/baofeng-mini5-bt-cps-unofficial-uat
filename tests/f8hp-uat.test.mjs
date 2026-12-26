@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {install,installFirmware,builds,previous,frame,fontFrame} from '../scripts/f8hp/install.mjs';
+import {checkLoader,install,installFirmware,builds,previous,frame,fontFrame} from '../scripts/f8hp/install.mjs';
+import {diagnostic} from '../scripts/f8hp/diagnostics.mjs';
 import {withCable} from '../scripts/f8hp/serial.mjs';
 const fw=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.33_Experimental.kdhx');
 const pack=await readFile('scripts/f8hp/Ham-Rx_V0.54.13_Fonts_110000.bin');
@@ -20,7 +21,7 @@ function radio(options={}){
     if(cmd===1)assert.equal(data.slice(5,-3).toString(),'BOOTLOADER');
     if(cmd===4)assert.equal(data[5],120);
     if(cmd===3){assert.equal(data[2],pages.length);pages.push(data.slice(5,-3));}
-    reply=Buffer.from(frame(cmd,6,[]));
+    reply=Buffer.from(frame(cmd,6,cmd===1?(options.payload||[]):[]));
     if(options.badCRC||cmd===options.rejectAt)reply[6]^=1;
    }else if(text==='PROGRAMBF5RTECHU'||text==='E'||data[0]===83){
     if(text==='E')closed=true;
@@ -201,3 +202,54 @@ test('full install reports acknowledgement on failed font preflight',async()=>{
  }
 });
 
+
+test('NRFB and NRF loader checks only issue a handshake, even with an invalid reply',async()=>{
+ for(const variant of ['NRF','NRFB']){
+  for(const payload of [[],[0,0x51,0xff],Array(64).fill(12)]){
+   const r=radio({payload});
+   const report=diagnostic(variant,await checkLoader(r.io));
+   assert.deepEqual(r.kdh,[1]);
+   assert.deepEqual(r.commands,[170]);
+   assert.equal(report.selectedVariant,variant);
+   assert.equal(report.handshake.payloadHex,Buffer.from(payload).toString('hex'));
+   assert.equal(report.source,'handshake-only');
+   assert.equal(report.firmware,null);
+  }
+ }
+ for(const options of [{badCRC:true},{payload:Array(65).fill(1)}]){
+  const r=radio(options);
+  await assert.rejects(checkLoader(r.io));
+  assert.deepEqual(r.commands,[170]);
+  assert.deepEqual(r.kdh,[1]);
+ }
+ assert.throws(()=>diagnostic('',''));
+ assert.throws(()=>diagnostic('NRFB','xyz'));
+});
+test('diagnostic transfer evidence requires the final loader ACK and never carries channel data',async()=>{
+ const session={},r=radio({payload:[0x81]});
+ await installFirmware(r.io,fw,()=>{},noDelay,release,session);
+ const record=diagnostic('NRF','81',{...session,build:release,mode:'firmware',channel:'not for report'});
+ assert.equal(record.firmware.blocksAcknowledged,120);
+ assert.equal(record.firmware.finalAck,true);
+ assert.equal(record.firmware.versionReadBack,null);
+ assert.equal(record.firmware.fonts,'untouched');
+ assert.equal(record.firmware.sha256,release.firmware);
+ assert.ok(!JSON.stringify(record).includes('not for report'));
+ assert.deepEqual(r.kdh,[1,4,...Array(120).fill(3),69]);
+ const failed=radio({rejectAt:69});
+ await assert.rejects(installFirmware(failed.io,fw,()=>{},noDelay,release,session));
+ assert.equal(session.flash,undefined);
+});
+test('font failure after ACK stays distinct from a complete install or font-only operation',async()=>{
+ const session={},r=radio({model:'OTHER!'});
+ await assert.rejects(install(r.io,fw,pack,true,()=>{},noDelay,release,session),/Font setup stopped/);
+ const report=diagnostic('NRF','',{...session,build:release,mode:'full'});
+ assert.equal(report.firmware.fonts,'not verified');
+ assert.equal(report.firmware.versionReadBack,null);
+ const good=radio();
+ await install(good.io,fw,pack,true,()=>{},noDelay,release,session);
+ const complete=diagnostic('NRF','',{...session,build:release,mode:'full',verified:true});
+ assert.equal(complete.firmware.versionReadBack,release.version);
+ await install(good.io,fw,pack,false,()=>{},noDelay,release,session);
+ assert.equal(session.flash,undefined);
+});
