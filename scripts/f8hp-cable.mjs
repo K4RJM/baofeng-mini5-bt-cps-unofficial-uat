@@ -19,7 +19,7 @@ export function wire(payload){
   return k!==32&&b!==0&&b!==255&&b!==k&&b!==(k^255)?b^k:b;
  });
 }
-export const extendedNames=version=>['0.54.15','0.54.16','0.54.17','0.54.18','0.54.19','0.54.20','0.54.21','0.54.22','0.54.23','0.54.24','0.54.25','0.54.26','0.54.27','0.54.28','0.54.29','0.54.30','0.54.31','0.54.32','0.54.33','0.54.34','0.54.35','0.54.36','0.54.37','0.54.38','0.54.39','0.54.40','0.54.41'].includes(version);
+export const extendedNames=version=>['0.54.15','0.54.16','0.54.17','0.54.18','0.54.19','0.54.20','0.54.21','0.54.22','0.54.23','0.54.24','0.54.25','0.54.26','0.54.27','0.54.28','0.54.29','0.54.30','0.54.31','0.54.32','0.54.33','0.54.34','0.54.35','0.54.36','0.54.37','0.54.38','0.54.39','0.54.40','0.54.41','0.54.42'].includes(version);
 const prefix='Ham-Rx/BF-F8HP-Pro/5RTECH/1/';
 export async function backup(image){
  if(image.length!==65536)throw Error('Incomplete CPS read.');
@@ -157,8 +157,8 @@ export async function program(io,{root,baseline,saveOriginal=()=>{},progress=()=
    if(before[i]!==255&&after[i]!==255&&!same(before,after,i,32))edits++;
   }
   const version=await firmwareId(io);
-  if((layoutOf(root)!==10||layoutOf(original)!==10||hasHeader(after)&&!same(after,before,0xd0a0,492))&&version!=='0.54.41')
-   throw Error('Install Classic V0.54.41 for selectable zones. No data written.');
+  if((layoutOf(root)!==10||layoutOf(original)!==10||hasHeader(after)&&!same(after,before,0xd0a0,492))&&!['0.54.41','0.54.42'].includes(version))
+   throw Error('Install Classic V0.54.41 or V0.54.42 for selectable zones. No data written.');
   const migrated=extendedNames(version)?upgradeLabels(after):0;
   const populated=checkChannels(root,after);
   const changed=regions.filter(a=>!same(before,after,a,length(a)));
