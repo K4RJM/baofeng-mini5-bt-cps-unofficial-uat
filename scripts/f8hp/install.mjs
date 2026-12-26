@@ -105,7 +105,13 @@ export const release = Object.freeze({
   size:122880,
   fonts:previous.fonts
 });
-export const builds=Object.freeze([release,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+const scanFix=Object.freeze({
+  version:'0.54.32',
+  firmware:'17f6eb215b6b100a767890e3ba673f6de5cfac45f8d8cd66b9e1ba02dcbe77bc',
+  size:122880,
+  fonts:previous.fonts
+});
+export const builds=Object.freeze([release,scanFix,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
 export function selectBuild(params){
   const pins=params.getAll('build');
   if(!pins.length)return release;

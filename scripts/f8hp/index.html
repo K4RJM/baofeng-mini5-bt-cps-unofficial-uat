@@ -58,6 +58,7 @@ else if(release.version==='0.54.21')$('#notes').textContent='Page diagnostic · 
 else if(release.version==='0.54.20')$('#notes').textContent='Audio diagnostic · Single mode · Hexadecimal. Above waveform, left to right: RSSI register, page readback, full AF register, register 96. Below: AF level, minimum, maximum, last stock ADC0 sample since previous update (FFFF if unavailable). Use V0.54.26 after testing.';
 else if(release.diagnostic)$('#notes').textContent='Audio diagnostic · 16-byte names. In single mode the square beside the waveform alternates brightness with each sample. Blue means zero and green means nonzero. Return to V0.54.26 after testing.';
 
+else if(release.version==='0.54.32')$('#notes').textContent='V0.54.32 · Experimental NRF scan fix. Preserves the clock cache and checks the active scan state in every display path. Keeps V0.54.31 audio and eight scan segments. Pending hardware tests.';
 else if(release.version==='0.54.30')$('#notes').textContent='V0.54.30 · previous trimmed envelope waveform and sliding scan bar.';
 else if(release.version==='0.54.29')$('#notes').textContent='V0.54.29 · previous peak-weighted waveform with 24 active levels.';
 else if(release.version==='0.54.28')$('#notes').textContent='V0.54.28 · previous BTECH envelope waveform with 12 active heights and timestamped Last Heard.';

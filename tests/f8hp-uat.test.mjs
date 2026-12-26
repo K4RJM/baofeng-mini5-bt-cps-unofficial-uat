@@ -165,6 +165,8 @@ import {extendedNames} from '../scripts/f8hp-cable.mjs';
 test('NRF default, pinned rollback and bad pins',()=>{
  const select=q=>selectBuild(new URLSearchParams(q));
  assert.equal(select(''),release);
+ assert.equal(select('build=0.54.32').version,'0.54.32');
+ assert.equal(extendedNames('0.54.32'),true);
  assert.equal(select('build=0.54.30').version,'0.54.30');
  assert.equal(select('build=0.54.29').version,'0.54.29');
  assert.equal(release.version,'0.54.31');
