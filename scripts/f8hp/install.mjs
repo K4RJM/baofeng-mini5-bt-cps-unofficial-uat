@@ -111,8 +111,9 @@ const scanFix=Object.freeze({
   size:122880,
   fonts:previous.fonts
 });
-export const release=Object.freeze({version:'0.54.33',firmware:'ac6bcad7909be712671589d4d00b713396c05308c90b2c3ee899700dd90f9e22',size:122880,fonts:previous.fonts});
-export const builds=Object.freeze([release,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+const classic33=Object.freeze({version:'0.54.33',firmware:'ac6bcad7909be712671589d4d00b713396c05308c90b2c3ee899700dd90f9e22',size:122880,fonts:previous.fonts});
+export const release=Object.freeze({version:'0.54.34',firmware:'fe9251ca31e8d8602c0887eac937c041222f71b8b9a13cfa72fdc90db8fe2a7e',size:122880,fonts:previous.fonts});
+export const builds=Object.freeze([release,classic33,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
 export function selectBuild(params,variant){
   // Every current image, including pinned releases, targets NRF.
   if(variant!=='NRF')return;

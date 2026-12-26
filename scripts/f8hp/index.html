@@ -41,8 +41,8 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <aside id="invalid" hidden>Unknown or ambiguous NRF build. Reopen Firmware Update from the programmer to use the current version.</aside>
 </div>
 <div id="package" hidden>
-<p>Classic V<span class="version">0.54.33</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
-<p><span id="notes">NRF V0.54.33 · Revised single-mode spacing and three Last heard rows. Uses V0.54.30 scanning and audio. Experimental, pending radio testing. Back up channels before installing.</span></p>
+<p>Classic V<span class="version">0.54.34</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
+<p><span id="notes">NRF V0.54.34 · The eight-segment scan bar advances twice per channel. Single and dual watch show the zone below the bar. V0.54.33 audio and fonts are unchanged. Back up channels before installing.</span></p>
 <details id="switch" hidden><summary>Other NRF firmware versions</summary><div id="versions"></div></details>
 <aside><strong>Experimental · NRF only</strong> — The installer cannot check your selection. Using NRF firmware on an NRFB radio can leave it unusable. This build has passed simulation only.</aside>
 <section>
@@ -53,7 +53,7 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <button id="full" disabled>Install NRF firmware + fonts</button>
 <button id="firmware" disabled>Install NRF firmware only</button>
 <small>Already have the current fonts? Firmware only skips all font checks and leaves your installed fonts untouched.</small>
-<details><summary>Already on V<span class="version">0.54.33</span>? Install or verify fonts only</summary>
+<details><summary>Already on V<span class="version">0.54.34</span>? Install or verify fonts only</summary>
 <p>Start in normal radio mode. This resumes completed blocks and stops on conflicting data. No erasing.</p>
 <button id="fonts" disabled>Install or verify fonts</button></details>
 <p class="line"><small id="step">Preparing installer…</small><small id="percent"></small></p>
@@ -81,6 +81,7 @@ function describeBuild(release){
   else if(release.diagnostic)$('#notes').textContent='Audio diagnostic · 16-byte names. In single mode the square beside the waveform alternates brightness with each sample. Blue means zero and green means nonzero. Return to V0.54.26 after testing.';
 
   else if(release.version==='0.54.31')$('#notes').textContent='V0.54.31 · Experimental segmented scan bar and adaptive waveform. Scan or display problems reported.';
+  else if(release.version==='0.54.33')$('#notes').textContent='V0.54.33 · Previous single-mode spacing, three Last heard rows and V0.54.30 scanning and audio.';
   else if(release.version==='0.54.32')$('#notes').textContent='V0.54.32 · Experimental NRF scan fix. Preserves the clock cache and checks the active scan state in every display path. Keeps V0.54.31 audio and eight scan segments. Pending hardware tests.';
   else if(release.version==='0.54.30')$('#notes').textContent='V0.54.30 · previous trimmed envelope waveform and sliding scan bar.';
   else if(release.version==='0.54.29')$('#notes').textContent='V0.54.29 · previous peak-weighted waveform with 24 active levels.';
