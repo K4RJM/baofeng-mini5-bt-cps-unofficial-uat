@@ -113,7 +113,9 @@ const scanFix=Object.freeze({
 });
 export const release=Object.freeze({version:'0.54.33',firmware:'ac6bcad7909be712671589d4d00b713396c05308c90b2c3ee899700dd90f9e22',size:122880,fonts:previous.fonts});
 export const builds=Object.freeze([release,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
-export function selectBuild(params){
+export function selectBuild(params,variant){
+  // Every current image, including pinned releases, targets NRF.
+  if(variant!=='NRF')return;
   const pins=params.getAll('build');
   if(!pins.length)return release;
   if(pins.length===1)return builds.find(b=>b.version===pins[0]);

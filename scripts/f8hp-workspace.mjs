@@ -444,7 +444,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
     ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Classic V0.54.15–V0.54.33 fits up to 16 characters (16 encoded bytes) within 156 pixels. Wide letters use more space. Zone names hold 12 bytes. Install V0.54.15–V0.54.33 before writing channel names. Leave TX blank for receive only.'],
     ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. UV-32 CHIRP IMG and CPS DAT open a channel preview. Replace keeps the UV-32 slots and occupied zone names. Save DAT for the complete configuration. BF-F8HP Pro CSV retains channel settings, occupied zone names and slot numbers. After restarting, use Read Cable in this tab to compare with your last write. Verify channels compares with the current workspace. Import your saved DAT to compare after reopening the page.'],
     ['Write and verify','Write Cable starts when you select the port. Keep the cable attached through verification. A recovery copy of the original data downloads after the session. A new or imported configuration replaces channels and settings, including empty slots.'],
-    ['Firmware + fonts','Use Firmware Update for the experimental NRF build. Check the variant instructions before installation. Ordinary cable programming uses normal power-on mode.']
+    ['Firmware + fonts','Power on while holding 8 to identify your radio. Select NRF or NRFB in Firmware Update. Ham-Rx firmware is currently available for NRF only. Ordinary cable programming uses normal power-on mode.']
    ])card.append(el('h3',title),el('p',hint));
    return;
   }

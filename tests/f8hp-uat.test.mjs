@@ -162,8 +162,16 @@ test('Web Serial transport handles partial and coalesced reads and releases lock
 
 import {selectBuild,release} from '../scripts/f8hp/install.mjs';
 import {extendedNames} from '../scripts/f8hp-cable.mjs';
+test('only an explicit NRF choice can resolve current or pinned NRF images',()=>{
+ for(const query of ['','variant=NRF','build=0.54.30',...builds.map(b=>'build='+b.version)]){
+  const params=new URLSearchParams(query);
+  for(const variant of [undefined,null,'','NRFB','NRFB-YP07','NFRB','nrf','other']){
+   assert.equal(selectBuild(params,variant),undefined);
+  }
+ }
+});
 test('NRF default, pinned rollback and bad pins',()=>{
- const select=q=>selectBuild(new URLSearchParams(q));
+ const select=q=>selectBuild(new URLSearchParams(q),'NRF');
  assert.equal(select(''),release);
  assert.equal(select('build=0.54.32').version,'0.54.32');
  assert.equal(extendedNames('0.54.32'),true);
