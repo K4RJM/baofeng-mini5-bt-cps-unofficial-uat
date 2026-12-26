@@ -41,8 +41,8 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <aside id="invalid" hidden>Unknown or ambiguous NRF build. Reopen Firmware Update from the programmer to use the current version.</aside>
 </div>
 <div id="package" hidden>
-<p>Classic V<span class="version">0.54.35</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
-<p><span id="notes">NRF V0.54.35 · Fixes stray S-meter bars beside “Last heard” in single mode. Scan timing, audio and fonts are unchanged. Back up channels before installing.</span></p>
+<p>Classic V<span class="version">0.54.36</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
+<p><span id="notes">NRF V0.54.36 · The S-meter now blends from cyan through green to amber across all 37 bars. Scan timing, audio and fonts are unchanged. Back up channels before installing.</span></p>
 <details id="switch" hidden><summary>Other NRF firmware versions</summary><div id="versions"></div></details>
 <aside><strong>Experimental · NRF only</strong> — The installer cannot check your selection. Using NRF firmware on an NRFB radio can leave it unusable. This build has passed simulation only.</aside>
 <section>
@@ -53,7 +53,7 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <button id="full" disabled>Install NRF firmware + fonts</button>
 <button id="firmware" disabled>Install NRF firmware only</button>
 <small>Already have the current fonts? Firmware only skips all font checks and leaves your installed fonts untouched.</small>
-<details><summary>Already on V<span class="version">0.54.35</span>? Install or verify fonts only</summary>
+<details><summary>Already on V<span class="version">0.54.36</span>? Install or verify fonts only</summary>
 <p>Start in normal radio mode. This resumes completed blocks and stops on conflicting data. No erasing.</p>
 <button id="fonts" disabled>Install or verify fonts</button></details>
 <p class="line"><small id="step">Preparing installer…</small><small id="percent"></small></p>
@@ -81,6 +81,7 @@ function describeBuild(release){
   else if(release.diagnostic)$('#notes').textContent='Audio diagnostic · 16-byte names. In single mode the square beside the waveform alternates brightness with each sample. Blue means zero and green means nonzero. Return to V0.54.26 after testing.';
 
   else if(release.version==='0.54.31')$('#notes').textContent='V0.54.31 · Experimental segmented scan bar and adaptive waveform. Scan or display problems reported.';
+  else if(release.version==='0.54.35')$('#notes').textContent='NRF V0.54.35 · Fixes stray S-meter bars beside “Last heard” in single mode. Uses the previous three S-meter colors.';
   else if(release.version==='0.54.34')$('#notes').textContent='V0.54.34 · Eight scan segments and two steps per channel. In single mode, S-meter updates can overlap Last heard. V0.54.35 fixes this.';
   else if(release.version==='0.54.33')$('#notes').textContent='V0.54.33 · Previous single-mode spacing, three Last heard rows and V0.54.30 scanning and audio.';
   else if(release.version==='0.54.32')$('#notes').textContent='V0.54.32 · Experimental NRF scan fix. Preserves the clock cache and checks the active scan state in every display path. Keeps V0.54.31 audio and eight scan segments. Pending hardware tests.';
