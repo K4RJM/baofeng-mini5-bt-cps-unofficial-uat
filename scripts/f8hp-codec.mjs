@@ -1,3 +1,4 @@
+import {layoutOf,physicalList,directory,changeLayout,logical,header,hasHeader,readLayout,writeLayout} from './f8hp-zones.mjs';
 import {readCpsDocument,writeCpsDocument} from './cps-nrbf.mjs';
 import {schemas,tones} from './f8hp-schema.mjs';
 import {settings,channelFields,vfoFields,scanFields,dtmfFields} from './f8hp-fields.mjs';
@@ -25,7 +26,24 @@ export function blank(){
    key1Short:7,key1Long:3,key2Short:28,key2Long:5,gpsMode:2,gpsTz:7,gpsUnits:1}),
   dtmfs:create('DTMF',{wordTime:1,idleTime:1,separator:4,groupCall:6,group:list(20,()=>''),groupName:list(20,()=>'')}),linkZone:list(10,()=>0),line1Msg:'   Welcome  ',line2Msg:'            '});
 }
+const extraSize=30*16+12;
+function fromDirectory(r,bytes){
+ const info=readLayout(bytes,bytes.length-12);
+ if(!info)return r;
+ const names=r.areaName.slice();
+ for(let i=0;i<30;i++)names.push(getName(bytes,i*16,12));
+ return changeLayout({...r,zoneExtras:{}},info.n,{names,links:info.links});
+}
+function storeDirectory(bytes,root,original){
+ const {names,links}=directory(root);
+ for(let i=0;i<30;i++){
+  if(names[i+10]!==original?.names[i+10])putText(bytes,i*16,12,nameBytes(names[i+10],12));
+ }
+ writeLayout(bytes,layoutOf(root),links,bytes.length-12);
+}
 export function openDat(bytes){
+ const extension=hasHeader(bytes,bytes.length-12)?bytes.subarray(-extraSize):null;
+ if(extension)bytes=bytes.subarray(0,-extraSize);
  const {root:r,schemas:found}=readCpsDocument(bytes,{assembly,className:/^BF_H802_CPS\.(AppData|Channel|Function|DTMF|VFOInfos)$/,arrayClasses:['BF_H802_CPS.Channel[]','BF_H802_CPS.Channel[][]']});
  check(r?.model===model&&r.handShakeCode===handShakeCode,'Choose a BF-F8HP Pro 5RTECH CPS 1.2.5.131 DAT.');
  for(const s of schemas){
@@ -37,9 +55,17 @@ export function openDat(bytes){
  check(typed(r,'AppData')&&typed(r.vfos,'VFOInfos')&&typed(r.funCfgs,'Function')&&typed(r.dtmfs,'DTMF'));
  check(exact(r.channelList,10)&&r.channelList.every(a=>exact(a,100)&&a.every(c=>typed(c,'Channel')))&&exact(r.channels,128));
  check(exact(r.areaName,10)&&exact(r.linkZone,10)&&r.linkZone.every(i=>i===0||i===1)&&exact(r.dtmfs.group,20)&&exact(r.dtmfs.groupName,20));
- return r;
+ return extension?fromDirectory(r,extension):r;
 }
-export function saveDat(root){return writeCpsDocument({root,schemas},assembly);}
+export function saveDat(root){
+ if(!root.zoneExtras&&layoutOf(root)===10)return writeCpsDocument({root,schemas},assembly);
+ const base=changeLayout(root,10);
+ delete base.zoneExtras;
+ const bytes=writeCpsDocument({root:base,schemas},assembly);
+ const out=new Uint8Array(bytes.length+extraSize).fill(255);
+ out.set(bytes);storeDirectory(out.subarray(bytes.length),root);
+ return out;
+}
 
 const decoder=new TextDecoder('gbk');
 let map;
@@ -239,14 +265,21 @@ export function decode(image){
  const r=blank();
  for(let i=0;i<1000;i++)r.channelList[Math.floor(i/100)][i%100]=getChannel(image,32*i);
  mapSettings(image,r);
- return r;
+ return fromDirectory(r,image.subarray(0xd0a0,header+12));
 }
 export function encode(image,root,base=decode(image)){
  const b=new Uint8Array(image);
- for(let z=0;z<10;z++)for(let i=0;i<100;i++){
-  try{putChannel(b,(z*100+i)*32,root.channelList[z][i],base.channelList[z][i]);}
+ const slots=physicalList(root),old=physicalList(base);
+ for(let p=0;p<1000;p++){
+  const [z,i]=logical(p,layoutOf(root));
+  try{putChannel(b,p*32,slots[p],old[p]);}
   catch(e){throw Error('Zone '+(z+1)+', channel '+(i+1)+' · '+e.message);}
  }
  mapSettings(b,root,base);
+ if(root.zoneExtras||layoutOf(root)!==10||hasHeader(image)){
+  if(!hasHeader(image)&&image.subarray(0xd0a0,header+12).some(v=>v!==255))
+   throw Error('Unrecognized data in the extended zone area. Keep the original radio backup.');
+  storeDirectory(b.subarray(0xd0a0,header+12),root,hasHeader(image)?directory(base):null);
+ }
  return b;
 }

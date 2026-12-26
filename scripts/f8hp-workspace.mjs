@@ -1,3 +1,4 @@
+import {layouts,layoutOf,perZone,changeLayout,physical,logical} from './f8hp-zones.mjs';
 import {blank,emptyChannel,normalizeChannel,validateName,nameSize,openDat,saveDat,encode,decode,frequency} from './f8hp-codec.mjs';
 import {channelFields,vfoFields,scanFields,settings,datExtras,dtmfFields} from './f8hp-fields.mjs';
 import {tones} from './f8hp-schema.mjs';
@@ -57,7 +58,7 @@ function install(onReport){
 function importList(source){
  const channels=source.map(c=>({...c,txPower:swapPower(c.txPower)}));
  return {kind:'csv',format:'BF-F8HP Pro',channels,rows:channels.map((channel,i)=>({
-  line:i+1,sourceName:channel.name,channel,notes:['Zone '+Math.ceil(channel.sourceSlot/100)+' · CH '+pad((channel.sourceSlot-1)%100)]
+  line:i+1,sourceName:channel.name,channel,notes:['Zone '+Math.ceil(channel.sourceSlot/perZone(channel.sourceLayout??10))+' · CH '+pad((channel.sourceSlot-1)%perZone(channel.sourceLayout??10))]
  })),emptyRows:0,notes:['Replace keeps original channel positions. Append fills available positions.']};
 }
 async function readFile(file){
@@ -69,14 +70,22 @@ async function readFile(file){
  return decode(await restore(bytes));
 }
 function importChannels(fileTools,root,zone,replace,apply,initialFile,prepared){
+ const n=layoutOf(root),per=perZone(n);
  const common=c=>({...c,txPower:swapPower(c.txPower)});
  const current={channelList:[root.channelList.flat().map(common)]};
  const key=c=>JSON.stringify(channelFields.map(([k])=>c[k]));
  fileTools.openChannelAppend({
   mode:replace?'replace':'append',initialFile,capacity:1000,getData:()=>current,
-  bankImport:{label:'Zone',allowChannelImages:true,start:zone+1,plan:(now,list,prefs)=>{
-   if(prefs.replacing&&list.length&&list.every(c=>c.sourceSlot))return exactPlacement(list);
-   const plan=planBankedImport(now,list,prefs,{zones:10,per:100,label:'Zone',key});
+  bankImport:{count:n,label:'Zone',allowChannelImages:true,start:zone+1,plan:(now,list,prefs)=>{
+   if(prefs.replacing&&list.length&&list.every(c=>c.sourceSlot)){
+    const mapped=list.map(c=>{
+     const size=perZone(c.sourceLayout??10),i=c.sourceSlot-1;
+     const [z,k]=logical(physical(Math.floor(i/size),i%size,c.sourceLayout??10),n);
+     return {...c,sourceSlot:z*per+k+1};
+    });
+    return exactPlacement(mapped,per);
+   }
+   const plan=planBankedImport(now,list,prefs,{zones:n,per,label:'Zone',key});
    if(plan.overflow){plan.summary='';plan.error='Select '+plan.overflow+' fewer channels to fit the available slots.';}
    return plan;
   }},
@@ -85,7 +94,7 @@ function importChannels(fileTools,root,zone,replace,apply,initialFile,prepared){
     const source=file===initialFile&&prepared?prepared:await readFile(file);
     if(source.kind==='csv')return source;
     return importList(source.channelList.flatMap((rows,z)=>rows.flatMap((c,i)=>
-     c.rxFreq?[{...c,sourceZone:source.areaName[z],sourceSlot:z*100+i+1,sourceMemberOrder:i}]:[])));
+     c.rxFreq?[{...c,sourceZone:source.areaName[z],sourceLayout:layoutOf(source),sourceSlot:z*rows.length+i+1,sourceMemberOrder:i}]:[])));
    }
    if(!file.zoneFiles&&/\.(csv|tsv)$/i.test(file.name)&&file.size<=2000000){
     const text=await file.text();
@@ -101,14 +110,14 @@ function importChannels(fileTools,root,zone,replace,apply,initialFile,prepared){
   },
   onApply:(_,plan)=>{
    const next=structuredClone(root);
-   if(replace)next.channelList=blank().channelList;
+   if(replace)next.channelList=changeLayout(blank(),n).channelList;
    if(plan.zones)for(const [z,name] of plan.zones)next.areaName[z]=name;
    plan.slots.forEach((slot,i)=>{
     const c=common(plan.channels[i]),row=emptyChannel();
     for(const [k] of channelFields)if(c[k]!==undefined)row[k]=c[k];
-    next.channelList[Math.floor((slot-1)/100)][(slot-1)%100]=normalizeChannel(row);
+    next.channelList[Math.floor((slot-1)/per)][(slot-1)%per]=normalizeChannel(row);
    });
-   apply(next,Math.floor((plan.slots[0]-1)/100));
+   apply(next,Math.floor((plan.slots[0]-1)/per));
   }
  });
 }
@@ -122,6 +131,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
  style.textContent='.f8-grid{display:grid;gap:12px 16px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}.f8-grid label{display:grid;gap:4px;min-width:0;font-weight:500;font-size:13px}.f8-grid input,.f8-grid select{width:100%;min-width:0}.f8-panel h3{margin:12px 0}.f8-panel .toolbar>label{display:flex;align-items:center;gap:5px}.f8-panel .toolbar{display:flex;justify-content:flex-start;gap:8px;align-items:center;flex-wrap:wrap}.f8-panel .f8-zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:5px;margin-bottom:10px}.f8-zones button{padding:6px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.f8-zones small{display:block;opacity:.84}.f8-panel td,.f8-panel th{white-space:nowrap}.f8-panel td button{padding:3px 8px}.f8-panel .f8-empty{text-align:center;padding:28px 8px}.f8-panel .f8-empty p{margin:6px 0 14px}.f8-panel dialog{width:min(760px,95vw)}.f8-panel .f8-footer{margin:14px 0 0;justify-content:flex-end}.f8-panel .f8-error{color:var(--danger,#c33434)}';
  document.head.append(style);
  style.textContent+='.f8-panel td.editable-cell{cursor:pointer}.f8-panel td.editable-cell:hover,.f8-panel td.editable-cell:focus{box-shadow:inset 0 0 0 1px var(--blue,#0969da)}.f8-panel td .inline-control{width:100%;min-width:95px;padding:4px 6px}.f8-panel td [name=name]{min-width:170px}.f8-panel td small{display:block;font-size:11px;white-space:normal}.f8-panel dialog .toolbar{margin-top:12px}';
+ style.textContent+='.f8-zones{max-height:min(30vh,225px);overflow-y:auto;scrollbar-gutter:stable}.f8-zones button{min-width:0}.f8-panel .toolbar label:has(#f8Layout){font-weight:600}';
  const update=()=>{render();refresh();};
  const reset=()=>{tab=tabs[0];zone=0;query='';empty=false;};
  function load(data,name,read=null){
@@ -168,10 +178,11 @@ export function createF8Workspace({run,refresh,message,fileTools}){
    if(!confirm(status+'\n\nLoad the radio data instead? Cancel keeps the current workspace so you can save a DAT.')){
     message(status+' Workspace kept. Nothing written.');return;
    }
-  }else if(comparison)status='All 1,000 channel records match the last write.';
+  }else if(comparison?.zonesChanged)status='Channel records match. Zone layout, names or scan links differ from the last write.';
+  else if(comparison)status='All 1,000 channel records match the last write.';
   const tag='Radio read · '+(version==='unrecognized'?'Unknown firmware':'V'+version);
   load(data,tag,image);
-  const format=warning?warning:legacy===null?'16-byte names require Classic V0.54.15–V0.54.38.':
+  const format=warning?warning:legacy===null?'16-byte names require Classic V0.54.15–V0.54.41.':
    legacy?legacy+' legacy names. Write Cable converts them to 16-byte storage.':'16-byte storage checked.';
   message([status,tag+' · '+count(data.channelList.flat())+' channels loaded.',format,'A · '+mode('A')+' / B · '+mode('B')].filter(Boolean).join(' '));
  }));
@@ -195,13 +206,13 @@ export function createF8Workspace({run,refresh,message,fileTools}){
     'Wrote '+changed+' channel records ('+result.added+' added, '+result.edits+' edited, '+result.removed+' deleted'+(result.migrated?', '+result.migrated+' names converted':'')+').':
     'Settings written. No channel records changed.');
    const next=extendedNames(result.version)?'Restart normally, then use Read Cable in this tab.':
-    '16-byte name display unconfirmed. Install Classic V0.54.15–V0.54.38 and check again.';
+    '16-byte name display unconfirmed. Install Classic V0.54.15–V0.54.41 and check again.';
    message(note+' Checked all 1,000 slots · '+result.populated+' programmed · Firmware '+result.version+'. '+next);
   });
  });
  const verify=()=>cable(async io=>{
   const {populated,version,legacy}=await verifyChannels(io,root,progress,lastWrite);
-  const detail=legacy===null?'Classic V0.54.15–V0.54.38 needed to confirm 16-byte storage.':
+  const detail=legacy===null?'Classic V0.54.15–V0.54.41 needed to confirm 16-byte storage.':
    'Storage checked · '+legacy+' legacy names.';
   message('All 1,000 channel slots match the workspace · '+populated+' programmed. Firmware '+version+' · '+detail+' Nothing written.');
  });
@@ -312,7 +323,7 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   const scroll=wrap.scrollTop;
   dialog.append(form);card.append(dialog);
   function populate(){
-   const c=root.channelList[zone][i],start=zone*100+i;
+   const per=root.channelList[zone].length,c=root.channelList[zone][i],start=zone*per+i;
    form.replaceChildren();
    const g=grid(form,(c.rxFreq?'Edit':'Add')+' channel '+pad(i)+' · '+(root.areaName[zone]||'Zone '+(zone+1)));
    const read=channelFields.map(f=>[f[0],control(g,c,f)]);
@@ -328,12 +339,12 @@ export function createF8Workspace({run,refresh,message,fileTools}){
     }catch(e){error.textContent=e.message;return false;}
    }
    const eligible=root.channelList.flat().flatMap((row,n)=>(
-    (empty||row.rxFreq)&&(!query||Math.floor(n/100)===zone&&matches(row,n%100))?[n]:[]));
+    (empty||row.rxFreq)&&(!query||Math.floor(n/per)===zone&&matches(row,n%per))?[n]:[]));
    const nav=el('div',undefined,'toolbar');
    for(const [text,slot] of [['← Previous',eligible.findLast(n=>n<start)],['Next →',eligible.find(n=>n>start)]]){
     const b=button(text,()=>{
      if(slot===undefined||((c.rxFreq||read.some(([k,get])=>get()!==c[k]))&&!save()))return;
-     zone=Math.floor(slot/100);i=slot%100;populate();
+     zone=Math.floor(slot/per);i=slot%per;populate();
     });
     b.disabled=slot===undefined;nav.append(b);
    }
@@ -429,8 +440,9 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   const bar=el('div',undefined,'toolbar'),zones=el('div',undefined,'f8-zones'),list=()=>root.channelList[zone];
   root.areaName.forEach((name,i)=>{
    const b=button(name||'Zone '+(i+1),()=>{zone=i;query='';render();},i===zone?'primary':'');
-   b.title=name;b.setAttribute('aria-pressed',String(i===zone));b.append(el('small','Z'+(i+1)+' · '+count(root.channelList[i])+'/100'));zones.append(b);
+   b.title=name;b.setAttribute('aria-pressed',String(i===zone));b.append(el('small','Z'+(i+1)+' · '+count(root.channelList[i])+'/'+root.channelList[i].length));zones.append(b);
   });
+  if(layoutOf(root)>10)requestAnimationFrame(()=>{const b=zones.querySelector('[aria-pressed=true]');if(b)zones.scrollTop=b.offsetTop-zones.offsetTop;});
   const search=el('input');search.type='search';search.value=query;search.placeholder='Find in zone';search.setAttribute('aria-label',search.placeholder);
   const add=()=>{
    const first=root.channelList[zone].findIndex(c=>!c.rxFreq);
@@ -468,13 +480,14 @@ export function createF8Workspace({run,refresh,message,fileTools}){
  function show(s){tab=s;render();}
  function render(){
   if(!active)return;
+  zone=Math.min(zone,layoutOf(root)-1);
   $('brandTitle').textContent='BTECH BF-F8HP Pro';
   document.documentElement.dataset.screen=tab==='Channels'?'channels':'other';
   $('tabs').replaceChildren(...tabs.map(s=>{
    const b=button(s,()=>show(s));if(tab===s){b.classList.add('active');b.setAttribute('aria-current','page');}return b;
   }));
   $('pageTitle').textContent=tab;
-  $('pageDescription').textContent=tab==='Channels'?count(root.channelList.flat())+' / 1,000 channels · 10 zones':'BF-F8HP Pro · 5RTECH';
+  $('pageDescription').textContent=tab==='Channels'?count(root.channelList.flat())+' / 1,000 channels · '+layoutOf(root)+' zones':'BF-F8HP Pro · 5RTECH';
   card=el('section',undefined,'card f8-panel'+(tab==='Channels'?' channel-card':''));
   $('content').replaceChildren(card);
   if(tab==='Channels'){renderChannels();return;}
@@ -482,8 +495,8 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   if(tab==='Radio & help'){
    for(const [title,hint] of [
     ['Read and program','Power on normally. Close the desktop CPS and use Read Cable in Chrome or Edge. Select the programming cable. Keep the original read backup before editing.'],
-    ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Classic V0.54.15–V0.54.38 fits up to 16 characters (16 encoded bytes) within 156 pixels. Wide letters use more space. Zone names hold 12 bytes. Install V0.54.15–V0.54.38 before writing channel names. Leave TX blank for receive only.'],
-    ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. UV-32 CHIRP IMG and CPS DAT open a channel preview. Replace keeps the UV-32 slots and occupied zone names. Save DAT for the complete configuration. BF-F8HP Pro CSV retains channel settings, occupied zone names and slot numbers. After restarting, use Read Cable in this tab to compare with your last write. Verify channels compares with the current workspace. Import your saved DAT to compare after reopening the page.'],
+    ['Edit a configuration','Changes stay in this workspace until you write by cable. Settings apply when you leave a field. Classic V0.54.15–V0.54.41 fits up to 16 characters (16 encoded bytes) within 156 pixels. Wide letters use more space. Zone names hold 12 bytes. Install V0.54.15–V0.54.41 before writing channel names. Leave TX blank for receive only.'],
+    ['Files','Import a 5RTECH stock CPS 1.2.5.131 DAT or a BF-F8HP Pro Ham-Rx backup IMG. UV-32 CHIRP IMG and CPS DAT open a channel preview. Replace keeps the UV-32 slots and occupied zone names. Save DAT for the complete configuration. Expanded DATs include Ham-Rx layout data and require the Classic programmer. BF-F8HP Pro CSV retains channel settings, occupied zone names and slot numbers. After restarting, use Read Cable in this tab to compare with your last write. Verify channels compares with the current workspace. Import your saved DAT to compare after reopening the page.'],
     ['Write and verify','Write Cable starts when you select the port. Keep the cable attached through verification. A recovery copy of the original data downloads after the session. A new or imported configuration replaces channels and settings, including empty slots.'],
     ['Firmware + fonts','Power on while holding 8 to identify your radio. Select NRF or NRFB in Firmware Update. Ham-Rx firmware is currently available for NRF only. Ordinary cable programming uses normal power-on mode.']
    ])card.append(el('h3',title),el('p',hint));
@@ -491,6 +504,19 @@ export function createF8Workspace({run,refresh,message,fileTools}){
   }
   const bar=el('div',undefined,'toolbar');
   bar.append(el('span','Changes apply when you leave a field.','muted'),undoButton());card.append(bar);
+  if(tab==='Zones'){
+   const label=el('label','Zone layout ');
+   const pick=select(Object.fromEntries(layouts.map(n=>[n,n+' zones × '+perZone(n)+' channels'])),layoutOf(root),'Zone layout');
+   pick.id='f8Layout';
+   pick.onchange=()=>{
+    const next=Number(pick.value);
+    const [z]=logical(physical(zone,0,layoutOf(root)),next);
+    zone=z;query='';commit(changeLayout(root,next));
+    message('Now using '+next+' zones. Channel storage stays in place. Save a DAT or write to Classic V0.54.41.');
+   };
+   label.append(pick);bar.prepend(label);
+   card.append(el('p','All layouts keep 1,000 slots. Splitting a zone puts channels 51–100 in zones 11–20. With 40 zones, channels 26–50 and 76–100 go to zones 21–30 and 31–40. Hidden names and links return when you expand again.','muted'));
+  }
   if(settings[tab])fields(grid(card),['funCfgs'],settings[tab]);
   if(tab==='Radio'){
    const detail=el('details');detail.append(el('summary','DAT only · stored in files, outside the 5RTECH cable settings'));

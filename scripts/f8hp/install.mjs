@@ -116,8 +116,9 @@ const classic34=Object.freeze({version:'0.54.34',firmware:'fe9251ca31e8d8602c088
 const classic35=Object.freeze({version:'0.54.35',firmware:'0ba80311b4bba3cb49778d94666a40d44c6231c58d69795c017b3b4f8c967593',size:122880,fonts:previous.fonts});
 const classic36=Object.freeze({version:'0.54.36',firmware:'cc9bbcd3a6abf576b9d33b287179b059de56ea3105a6f5a51ab3c5ce535804b1',size:122880,fonts:previous.fonts});
 const classic37=Object.freeze({version:'0.54.37',firmware:'daecf50aa0940d8b848aff132b87683f30371e586ba00b21bcd8daec31446701',size:122880,fonts:previous.fonts});
-export const release=Object.freeze({version:'0.54.38',firmware:'ab65581447300d761bb5317accf99c8f85321ab8ff5012bbb4c62531c2ff23a6',size:122880,fonts:previous.fonts});
-export const builds=Object.freeze([release,classic37,classic36,classic35,classic34,classic33,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+const classic38=Object.freeze({version:'0.54.38',firmware:'ab65581447300d761bb5317accf99c8f85321ab8ff5012bbb4c62531c2ff23a6',size:122880,fonts:previous.fonts});
+export const release=Object.freeze({version:'0.54.41',firmware:'71538febbb3774b73c072d8341d82fac543680ea5b73bb3e5f0ad3af27935915',size:122880,fonts:previous.fonts});
+export const builds=Object.freeze([release,classic38,classic37,classic36,classic35,classic34,classic33,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
 export function selectBuild(params,variant){
   // Every current image, including pinned releases, targets NRF.
   if(variant!=='NRF')return;

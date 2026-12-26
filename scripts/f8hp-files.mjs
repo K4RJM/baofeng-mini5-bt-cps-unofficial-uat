@@ -12,10 +12,10 @@ const powers=['High','Medium','Low'];
 const clean=s=>s.replace(/^'(?=[=+@'-])/,'');
 export function channelCsv(r){
  const quote=v=>'"'+String(v).replace(/^[=+@'-]/,"'$&").replaceAll('"','""')+'"';
- const rows=[headers];
+ const n=r.channelList.length,rows=[n===10?headers:[...headers,'Zone layout']];
  r.channelList.forEach((list,z)=>list.forEach((c,i)=>{
   if(c.rxFreq)rows.push([r.areaName[z],i+1,c.name,c.rxFreq,c.txFreq||'OFF',c.strRxCtsDcs,c.strTxCtsDcs,
-   powers[c.txPower],c.bandwide?'NFM':'FM',c.scanAdd?'Yes':'No',z+1,...fields.map(k=>c[k])]);
+   powers[c.txPower],c.bandwide?'NFM':'FM',c.scanAdd?'Yes':'No',z+1,...fields.map(k=>c[k]),...(n===10?[]:[n])]);
  }));
  return rows.map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n';
 }
@@ -31,14 +31,15 @@ function option(s,values,label){
 export function nativeRows(rows,areaName){
  const header=rows[0].cells;
  const match=expected=>header.length===expected.length&&header.every((s,i)=>s===expected[i]);
- const modern=match(headers);
+ const marked=match([...headers,'Zone layout']),modern=match(headers)||marked;
  if(!modern&&!match(basic))return null;
  const names=new Map(),reserved=new Set(),slots=new Set();
  if(!modern)for(const {cells} of rows.slice(1)){
-  const name=clean(cells[0]),number=/^Zone (10|[1-9])$/i.exec(name);
-  const zone=areaName.indexOf(name)>=0?areaName.indexOf(name):number?Number(number[1])-1:-1;
+  const name=clean(cells[0]),number=/^Zone ([1-9]|[1-3][0-9]|40)$/i.exec(name);
+  const zone=areaName.indexOf(name)>=0?areaName.indexOf(name):number&&Number(number[1])<=areaName.length?Number(number[1])-1:-1;
   if(zone>=0){names.set(name,zone);reserved.add(zone);}
  }
+ let layout;
  const channels=[];
  for(const {line,cells} of rows.slice(1)){
   try{
@@ -50,15 +51,18 @@ export function nativeRows(rows,areaName){
     if(open<0)throw Error('Too many zones.');
     names.set(sourceZone,open);reserved.add(open);
    }
-   const z=modern?integer(number,1,10,'zone')-1:names.get(sourceZone);
-   const slot=z*100+integer(index,1,100,'channel number');
+   const count=marked?Number(extra.pop()):modern?10:areaName.length;
+   if(![10,20,40].includes(count)||layout&&count!==layout)throw Error('Invalid or mixed zone layouts.');
+   layout=count;
+   const z=modern?integer(number,1,count,'zone')-1:names.get(sourceZone);
+   const slot=z*(1000/count)+integer(index,1,1000/count,'channel number');
    if(slots.has(slot))throw Error('Duplicate channel position.');
    slots.add(slot);
    const row={...emptyChannel(),name:clean(name),rxFreq:rx.trim(),txFreq:/^off$/i.test(tx.trim())?'':tx.trim(),
     strRxCtsDcs:rt.trim()||'OFF',strTxCtsDcs:tt.trim()||'OFF',txPower:option(power,powers,'power'),
     bandwide:option(mode,['FM','NFM'],'mode'),scanAdd:option(scan,['No','Yes'],'scan setting')};
    fields.forEach((key,i)=>{if(modern)row[key]=integer(extra[i],0,19,key);});
-   channels.push({...normalizeChannel(row),sourceZone,sourceSlot:slot,sourceMemberOrder:slot-1});
+   channels.push({...normalizeChannel(row),sourceZone,sourceSlot:slot,sourceMemberOrder:slot-1,...(layout===10?{}:{sourceLayout:layout})});
   }catch(e){throw Error('CSV line '+line+' · '+e.message);}
  }
  return channels;
@@ -111,10 +115,10 @@ export function uv32Source(filename,bytes){
  }
  return {kind:'csv',format:dat?'UV-32 CPS DAT':'UV-32 CHIRP image',rows,channels,notes,emptyRows:1000-rows.length};
 }
-export function exactPlacement(channels){
+export function exactPlacement(channels,per=100){
  const slots=channels.map(c=>c.sourceSlot),zones=new Map();
  for(const c of channels){
-  const z=Math.floor((c.sourceSlot-1)/100);
+  const z=Math.floor((c.sourceSlot-1)/per);
   if(zones.has(z)&&zones.get(z)!==c.sourceZone)throw Error('Conflicting names for zone '+(z+1)+'.');
   zones.set(z,c.sourceZone);
  }
