@@ -42,7 +42,7 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 </div>
 <div id="package" hidden>
 <p>Classic V<span class="version">0.54.42</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
-<p><span id="notes">NRF V0.54.42 · The RAM diagnostic now waits for the full request. Scan → Zone Layout selects 10 × 100, 20 × 50 or 40 × 25. Your 1,000 slots stay in place. The scan bar moves one block per channel change, including across linked zones. Press 0 during memory scan to skip a channel until the next scan. In single memory mode, recall Last heard with 1–3 during scan or 101–103 when idle. Scan → Resume Delay sets the pause. The white S-meter tick holds the peak for 0.7 seconds. Back up channels before installing.</span></p>
+<p><span id="notes">NRF V0.54.42 · Standard build with a RAM snapshot. The separate RAMTEST build records scan and receive activity. Scan → Zone Layout selects 10 × 100, 20 × 50 or 40 × 25. Your 1,000 slots stay in place. The scan bar moves one block per channel change, including across linked zones. Press 0 during memory scan to skip a channel until the next scan. In single memory mode, recall Last heard with 1–3 during scan or 101–103 when idle. Scan → Resume Delay sets the pause. The white S-meter tick holds the peak for 0.7 seconds. Back up channels before installing.</span></p>
 <details id="switch" hidden><summary>Other NRF firmware versions</summary><div id="versions"></div></details>
 <aside><strong>Experimental · NRF only</strong> — The installer cannot check your selection. Using NRF firmware on an NRFB radio can leave it unusable. This build has passed simulation only.</aside>
 <section>
@@ -81,7 +81,7 @@ function describeBuild(release){
   else if(release.diagnostic)$('#notes').textContent='Audio diagnostic · 16-byte names. In single mode the square beside the waveform alternates brightness with each sample. Blue means zero and green means nonzero. Return to V0.54.26 after testing.';
 
   else if(release.version==='0.54.31')$('#notes').textContent='V0.54.31 · Experimental segmented scan bar and adaptive waveform. Scan or display problems reported.';
-  else if(release.version==='0.54.41')$('#notes').textContent='NRF V0.54.41 · Selectable 10, 20 and 40 zones. Use V0.54.42 for the live RAM diagnostic.';
+  else if(release.version==='0.54.41')$('#notes').textContent='NRF V0.54.41 · Selectable 10, 20 and 40 zones. Use V0.54.42 for a RAM snapshot.';
   else if(release.version==='0.54.38')$('#notes').textContent='NRF V0.54.38 · Ten zones, one block per channel change, temporary skip and Last heard recall.';
   else if(release.version==='0.54.37')$('#notes').textContent='NRF V0.54.37 · Previous scan bar with three steps per two channels, temporary skip and Last heard recall.';
   else if(release.version==='0.54.36')$('#notes').textContent='NRF V0.54.36 · Original 37-bar gradient and two scan steps per channel.';
@@ -127,13 +127,15 @@ async function start(mode){
   if(!ready||busy||!release||release!==selectedBuild())return;
   const session={},hardware=variant();
   $('#report').hidden=true;
-  busy=true;lock();output.textContent='';progress('Select the radio cable',0);
+  delete window.latestFlashDiagnostic;
+  busy=true;lock();output.textContent='';output.style.color='';progress('Select the radio cable',0);
   try{
     const port=await navigator.serial.requestPort();
     progress('Opening the cable',0);
     if(mode==='firmware'){
       await withCable(port,io=>installFirmware(io,firmware,progress,undefined,release,session));
-      output.textContent='V'+release.version+' firmware acknowledged. Fonts were left untouched.';
+      output.textContent=session.flash.finalAck?'V'+release.version+' firmware acknowledged. Fonts were left untouched.':
+        'V'+release.version+' confirmed after restart. All 120 blocks sent. Final loader reply missing. Fonts were left untouched.';
     }else{
       progress('Loading the font pack',0);
       const fonts=await asset('fonts',release.fonts);
@@ -141,6 +143,7 @@ async function start(mode){
       session.verified=true;
       output.textContent='Verified V'+release.version+' and the complete font pack.';
     }
+    session.finished=true;
   }catch(e){
     const cancelled=e.name==='NotFoundError';
     const step=$('#step'),fraction=$('progress').value;
@@ -151,8 +154,25 @@ async function start(mode){
     output.textContent=cancelled?'No cable selected.':e.message+hint;
   }finally{
     busy=false;lock();
-    if(session.flash){
-      const report=diagnostic(hardware,session.flash.payloadHex,{...session,mode,build:release});
+    const evidence=session.pendingTransfer;
+    if(evidence&&!session.flash){
+      $('#step').textContent='120 / 120 blocks sent · Startup unconfirmed';
+      $('#percent').textContent='Check radio';
+      output.style.color='#ffd287';
+    }
+    if(evidence&&(evidence.unverifiedBlocks.length||evidence.finalChecksumWarning)){
+      const list=evidence.unverifiedBlocks;
+      const detail=(list.length?' Unverified block replies '+list.join(', ')+'.':'')+
+        (evidence.finalChecksumWarning?' The final reply checksum failed.':'');
+      const done=session.finished;
+      if(done)$('#step').textContent='Transfer finished with warnings';
+      const reason=done?(evidence.versionReadBack?' The requested version responded after restart.':'')+
+        (mode==='firmware'?' Fonts were left untouched.':session.verified?' Fonts verified.':''):' '+output.textContent;
+      output.style.color='#ffd287';
+      output.textContent='Firmware integrity unconfirmed.'+detail+reason+' Check Radio Info and operation. Save the diagnostic report before retrying.';
+    }
+    if(evidence){
+      const report=diagnostic(hardware,evidence.payloadHex,{...session,mode,build:release});
       window.latestFlashDiagnostic=report;
       $('#request').textContent=hardware==='NRFB'
         ?'Help test NRFB support. After restarting, please save the report and share it with K4RJM.'

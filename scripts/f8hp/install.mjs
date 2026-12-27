@@ -165,13 +165,47 @@ export function fontFrame(i,data){
 async function kdh(io,cmd,seq,data){
   const timeout=cmd===69?10000:3500;
   await io.write(frame(cmd,seq,data));
-  const head=await io.take(5,timeout);
+  // A reboot can cut the final reply short. Never retransmit 0x45.
+  // Treat silence or a truncated positive reply as missing, never as an ACK.
+  const received=[],expected=frame(69,6,[]);
+  async function part(n,ms){
+    if(cmd!==69)return io.take(n,ms);
+    const out=new Uint8Array(n),until=performance.now()+ms;
+    for(let i=0;i<n;i++){
+      try{out[i]=(await io.take(1,Math.max(1,until-performance.now())))[0];}
+      catch(e){
+        if(e.noBytes===true&&received.length<expected.length&&received.every((b,j)=>expected[j]===b))return null;
+        throw e;
+      }
+      received.push(out[i]);
+    }
+    return out;
+  }
+  const head=await part(5,timeout);
+  if(!head)return false;
   const n=head[3]*256+head[4];
   check(head[0]===170&&n<=64,'Unexpected bootloader response. Check update mode.');
-  const tail=await io.take(n+3,1500);
-  check(tail[n+2]===239&&crc([...head.slice(1),...tail.slice(0,n)])===tail[n]*256+tail[n+1],'Invalid bootloader checksum or trailer. Stopped.');
-  check(head[1]===cmd&&head[2]===6,'Bootloader rejected command '+cmd+' at block '+seq+'. Stopped.');
+  const tail=await part(n+3,1500);
+  if(!tail)return false;
+  check(tail[n+2]===239,'Invalid bootloader trailer. Keep the cable connected and check the radio.');
+  const status=head[1]===cmd?head[2]:head[1];
+  const valid=crc([...head.slice(1),...tail.slice(0,n)])===tail[n]*256+tail[n+1];
+  // A fixed-length, otherwise exact
+  // positive ACK may be logged as uncertain after a write. Never count it as verified.
+  if(!valid&&n===0&&head[1]===cmd&&head[2]===6&&(cmd===3||cmd===69)){
+    // A damaged status byte can make an error frame resemble a positive reply.
+    for(let error=0xe1;error<=0xe5;error++){
+      check(crc([cmd,error,0,0])!==tail[0]*256+tail[1]&&crc([error,6,0,0])!==tail[0]*256+tail[1],
+        'Damaged loader reply matches a rejection. Check the radio before retrying.');
+    }
+    return 'uncertain';
+  }
+  check(valid,'Invalid bootloader checksum. No valid acknowledgement for command '+cmd+'.');
+  const conflictingError=head[2]>=0xe1&&head[2]<=0xe5&&head[2]!==0xe2;
+  if(cmd===3&&status===0xe2&&!conflictingError)return 'retry';
+  check(head[1]===cmd&&head[2]===6,'Loader rejected command '+cmd+' (0x'+status.toString(16)+')'+(cmd===3?' at block '+(seq+1):'')+'. Keep the cable connected and check the radio.');
   if(cmd===1)return Array.from(tail.subarray(0,n),b=>b.toString(16).padStart(2,'0')).join('');
+  return true;
 }
 // Non-programming probe. Never send a transfer count, data or finalization.
 export async function checkLoader(io){
@@ -182,24 +216,71 @@ async function flash(io,image,progress,pause,weight,session){
   const payloadHex=await checkLoader(io);
   progress('Preparing firmware transfer',0);
   await kdh(io,4,0,bytes(120));
+  const uncertain=[],retried=[];
   for(let i=0;i<120;i++){
     const block=new Uint8Array(1024);
     block.set(image.subarray(i*1024,(i+1)*1024));
-    await kdh(io,3,i,block);
-    progress('Writing firmware · '+(i+1)+' / 120',weight*(i+1)/120);
+    for(let attempt=1;;attempt++){
+      const outcome=await kdh(io,3,i,block);
+      if(outcome==='uncertain')uncertain.push(i+1);
+      if(outcome!=='retry')break;
+      check(attempt<3,'The loader rejected block '+(i+1)+' three times (0xE2). Keep power connected and retry the complete firmware installation in update mode.');
+      retried.push(i+1);
+      progress('Retrying block '+(i+1)+' after a data error · '+attempt+' / 2',weight*i/120);
+      await pause(100);
+    }
+    progress('Writing firmware · '+(i+1)+' / 120'+(uncertain.length?' · '+uncertain.length+' reply warnings':''),weight*(i+1)/120);
     await pause(20);
   }
-  progress('Waiting for final bootloader acknowledgement',weight);
-  await kdh(io,69,0,bytes());
-  // Only commit evidence after the final validated ACK. No additional cable traffic.
-  if(session)session.flash={payloadHex,blocksAcknowledged:120,finalAck:true};
+  progress('120 / 120 blocks sent. Waiting up to 10 seconds for restart. Keep the cable connected.',weight);
+  const end=await kdh(io,69,0,bytes());
+  const finalAck=end===true;
+  const evidence={payloadHex,blocksAcknowledged:120-uncertain.length,finalAck,
+    unverifiedBlocks:uncertain,retriedBlocks:retried,finalChecksumWarning:end==='uncertain'};
+  if(session)session.pendingTransfer=evidence;
+  if(finalAck&&session)session.flash=evidence;
+  return evidence;
 }
-// Stop at the KDH acknowledgement. No CPS connection or external flash access.
+// Use two firmware-tag reads after a missing final reply. No font or channel access.
+async function confirmStartup(io,build,transfer,session){
+  for(let i=0;i<2;i++){
+    check(same(await read(io,0x4856,16),ascii('HRV1V'+build.version+'<?F1')),'The running version does not match V'+build.version+'.');
+    if(build.version==='0.54.42'){
+      await io.write(ascii('ZRM1'));
+      const sample=await io.take(10,800);
+      const sp=sample[8]|sample[9]<<8;
+      check(same(sample.slice(0,4),ascii('ZRM1'))&&sp===(build.ramTest?0x7800:0x7820),'The running .42 build differs from the selected build. Check Radio Info.');
+    }
+  }
+  transfer.versionReadBack=build.version;
+  if(session)session.flash=transfer;
+}
+async function recoverStartup(io,progress,pause,build,transfer,session){
+  progress('Checking startup after an incomplete final reply. Reading V'+build.version+' over the cable. Keep connected.',.99);
+  let opened=false,failure;
+  try{
+    for(let attempt=0;attempt<3;attempt++){
+      try{await enter(io,false,progress,pause);opened=true;break;}
+      catch(e){if(!e.greetingTimeout||attempt===2)throw e;await pause(500);}
+    }
+    await confirmStartup(io,build,transfer,session);
+  }catch(e){
+    failure=e;
+    throw Error('All 120 blocks were sent. Startup unconfirmed. Check Radio Info before retrying. '+e.message);
+  }finally{
+    if(opened){
+      try{await io.write(bytes(69));check((await io.take(1,1500))[0]===6,'Exit rejected.');}
+      catch(e){if(!failure)throw Error('V'+build.version+' read back twice. Cable exit unconfirmed. Check the home screen.');}
+    }
+  }
+}
+// A normal loader ACK still finishes firmware-only without opening CPS.
 export async function installFirmware(io,image,progress=()=>{},pause=wait,build=release,session){
-  if(session)delete session.flash;
+  if(session){delete session.flash;delete session.pendingTransfer;}
   await validateFirmware(image,build);
-  await flash(io,image,progress,pause,.99,session);
-  progress('Firmware acknowledged. Restart the radio normally.',1);
+  const transfer=await flash(io,image,progress,pause,.99,session);
+  if(!transfer.finalAck)await recoverStartup(io,progress,pause,build,transfer,session);
+  progress(transfer.unverifiedBlocks.length||transfer.finalChecksumWarning?'Transfer finished with warnings':transfer.finalAck?'Firmware acknowledged. Restart normally if needed.':'Startup confirmed by two cable reads. The radio may restart again.',1);
 }
 export async function read(io,address,length){
   const h=bytes(82,address>>8,address,length);
@@ -211,7 +292,7 @@ export async function read(io,address,length){
 export async function enter(io,afterFlash,progress,pause){
   const count=afterFlash?30:1;
   if(afterFlash){
-    progress('Firmware acknowledged. If the radio stays in update mode, power it off and on normally now. Leave the cable connected.',.35);
+    progress('Firmware sent. If the radio stays in update mode, power it off and on normally now. Leave the cable connected.',.35);
     await pause(2500);
   }
   for(let attempt=0;attempt<count;attempt++){
@@ -220,6 +301,7 @@ export async function enter(io,afterFlash,progress,pause){
       check((await io.take(1,1600))[0]===6,'Unexpected radio greeting. Check the selected cable.');
       break;
     }catch(error){
+      if(error.noBytes&&attempt+1===count)error.greetingTimeout=true;
       if(!error.noBytes||attempt+1===count)throw error;
       await pause(350);
     }
@@ -273,23 +355,26 @@ async function fonts(io,pack,progress,build){
   return changed.length;
 }
 export async function install(io,image,pack,full,progress=()=>{},pause=wait,build=release,session){
-  if(session)delete session.flash;
+  if(session){delete session.flash;delete session.pendingTransfer;}
   await validate(image,pack,build);
-  if(full)await flash(io,image,progress,pause,.34,session);
+  const transfer=full?await flash(io,image,progress,pause,.34,session):null;
   const base=full ? .36 : 0;
   if(!full)progress('Connecting to Ham-Rx Classic',base);
   try{
-    return await fontStage(io,pack,full,progress,pause,build,base);
+    return await fontStage(io,pack,full,progress,pause,build,base,transfer,session);
   }catch(error){
     if(!full)throw error;
     const recovery=error.noBytes?' Check the cable and restart normally. Confirm the installed version before resuming fonts.':'';
-    throw new Error('Firmware acknowledged. Font setup stopped. '+error.message+recovery,{cause:error});
+    const note=transfer.finalAck?'Firmware acknowledged.':transfer.versionReadBack?'Startup confirmed.':'120 blocks sent. Startup unconfirmed.';
+    throw new Error(note+' Font setup stopped. '+error.message+recovery,{cause:error});
   }
 }
-async function fontStage(io,pack,full,progress,pause,build,base){
-  await enter(io,full,progress,pause);
+async function fontStage(io,pack,full,progress,pause,build,base,transfer,session){
+  const recovering=full&&!transfer.finalAck;
+  await enter(io,full,recovering?(_,n)=>progress('Checking startup before font setup. Keep connected.',n):progress,pause);
   let count,failure;
   try{
+    if(recovering)await confirmStartup(io,build,transfer,session);
     await identify(io,build);
     count=await fonts(io,pack,(msg,n)=>progress(msg,base+n*(1-base)),build);
   }catch(e){failure=e;throw e;}finally{

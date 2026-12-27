@@ -9,12 +9,21 @@ export function diagnostic(variant,payloadHex,transfer=null){
   handshake:{ack:true,payloadHex},firmware:null
  };
  if(transfer){
-  const {build,flash,mode,verified}=transfer;
-  if(!flash?.finalAck||flash.payloadHex!==payloadHex||!['firmware','full'].includes(mode))throw Error('No completed firmware transfer.');
+  const {build,mode,verified}=transfer;
+  const flash=transfer.flash??transfer.pendingTransfer;
+  if(!flash||flash.blocksAcknowledged+(flash.unverifiedBlocks?.length??0)!==120||
+     flash.payloadHex!==payloadHex||!['firmware','full'].includes(mode))throw Error('No complete block record.');
+  const recovered=flash.finalAck===false&&flash.versionReadBack===build.version;
+  if(!flash.finalAck&&!recovered){
+   if(flash!==transfer.pendingTransfer)throw Error('No restart evidence.');
+   report.source='uat-startup-unconfirmed';
+  }
   report.firmware={
    version:build.version,sha256:build.firmware,blocksAcknowledged:flash.blocksAcknowledged,
-   finalAck:true,fonts:mode==='firmware'?'untouched':verified?'verified':'not verified',
-   versionReadBack:mode==='full'&&verified?build.version:null
+   unverifiedBlocks:flash.unverifiedBlocks||[],retriedBlocks:flash.retriedBlocks||[],
+   finalChecksumWarning:!!flash.finalChecksumWarning,
+   finalAck:flash.finalAck,fonts:mode==='firmware'?'untouched':verified?'verified':'not verified',
+   versionReadBack:recovered||mode==='full'&&verified?build.version:null
   };
  }
  return report;
@@ -27,7 +36,7 @@ export function reportPanel(report){
   return n;
  };
  const flashed=report.firmware!==null;
- const summary=flashed?'Loader acknowledged V'+report.firmware.version+' · '+report.firmware.blocksAcknowledged+' blocks'
+ const summary=flashed?(report.source==='uat-startup-unconfirmed'?'Startup unconfirmed · Target V':'V')+report.firmware.version+' · '+report.firmware.blocksAcknowledged+' / 120 block replies verified'
   :'Bootloader responded · No firmware transferred';
  panel.append(node('h3',report.selectedVariant+' · '+summary));
  const label=node('label'),confirmed=node('input');

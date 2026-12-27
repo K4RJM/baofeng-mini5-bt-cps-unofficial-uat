@@ -23,6 +23,13 @@ function radio(options={}){
     if(cmd===3){assert.equal(data[2],pages.length);pages.push(data.slice(5,-3));}
     reply=Buffer.from(frame(cmd,6,cmd===1?(options.payload||[]):[]));
     if(options.badCRC||cmd===options.rejectAt)reply[6]^=1;
+    if(cmd===3&&options.blockReply){
+      const alt=options.blockReply(data[2],Buffer.from(data),reply);
+      if(alt){reply=Buffer.from(alt);if(reply[1]===226||reply[2]===226)pages.pop();}
+    }
+    if(cmd===69&&options.finalReply)reply=Buffer.from(options.finalReply);
+   }else if(text==='ZRM1'){
+    reply=Buffer.from(options.sample||'5a524d310030c0752078','hex');
    }else if(text==='PROGRAMBF5RTECHU'||text==='E'||data[0]===83){
     if(text==='E')closed=true;
     if(data[0]===83)assert.equal(data.toString('hex'),'53454e44120d0a0a10030d02110c120a1106040e02090d0000');
@@ -55,6 +62,7 @@ function radio(options={}){
    }
   },
   async take(n){
+    if(!reply.length&&options.finalReply)throw Object.assign(Error('No bytes'),{noBytes:true});
     assert.ok(reply.length>=n);
     const b=reply.slice(0,n);reply=reply.slice(n);return b;
   }
@@ -83,8 +91,8 @@ test('firmware only rejects corrupt or mismatched images before cable I/O',async
  await assert.rejects(installFirmware(r.io,fw,()=>{},noDelay,previous),/integrity/);
  assert.equal(r.commands.length,0);
 });
-test('firmware only never reports completion on a bad initial, block or final ACK',async()=>{
- for(const rejectAt of [1,4,3,69]){
+test('firmware only stops before writing if the handshake or block count checksum is invalid',async()=>{
+ for(const rejectAt of [1,4]){
   const r=radio({rejectAt}),fractions=[];
   await assert.rejects(installFirmware(r.io,fw,(_,n)=>fractions.push(n),noDelay),/checksum/);
   assert.equal(r.kdh.at(-1),rejectAt);
@@ -246,7 +254,7 @@ test('NRFB and NRF loader checks only issue a handshake, even with an invalid re
  assert.throws(()=>diagnostic('',''));
  assert.throws(()=>diagnostic('NRFB','xyz'));
 });
-test('diagnostic transfer evidence requires the final loader ACK and never carries channel data',async()=>{
+test('a rejected final command clears earlier evidence and diagnostics omit channel data',async()=>{
  const session={},r=radio({payload:[0x81]});
  await installFirmware(r.io,fw,()=>{},noDelay,release,session);
  const record=diagnostic('NRF','81',{...session,build:release,mode:'firmware',channel:'not for report'});
@@ -257,7 +265,7 @@ test('diagnostic transfer evidence requires the final loader ACK and never carri
  assert.equal(record.firmware.sha256,release.firmware);
  assert.ok(!JSON.stringify(record).includes('not for report'));
  assert.deepEqual(r.kdh,[1,4,...Array(120).fill(3),69]);
- const failed=radio({rejectAt:69});
+ const failed=radio({finalReply:frame(69,225,[])});
  await assert.rejects(installFirmware(failed.io,fw,()=>{},noDelay,release,session));
  assert.equal(session.flash,undefined);
 });
@@ -273,4 +281,132 @@ test('font failure after ACK stays distinct from a complete install or font-only
  assert.equal(complete.firmware.versionReadBack,release.version);
  await install(good.io,fw,pack,false,()=>{},noDelay,release,session);
  assert.equal(session.flash,undefined);
+});
+
+test('reboot without complete final reply verifies the running build twice and leaves fonts untouched',async()=>{
+ for(let size=0;size<8;size++){
+  const r=radio({finalReply:frame(69,6,[]).slice(0,size)}),session={},progress=[];
+  await installFirmware(r.io,fw,(label,f)=>progress.push(f),noDelay,release,session);
+  assert.equal(progress.at(-1),1);
+  assert.deepEqual(r.kdh,[1,4,...Array(120).fill(3),69]);
+  assert.deepEqual(r.commands.slice(123),[80,70,77,83,82,90,82,90,69]);
+  assert.equal(r.writes.length,0);
+  assert.equal(r.closed,true);
+  const d=diagnostic('NRF','',{...session,build:release,mode:'firmware'});
+  assert.equal(d.firmware.versionReadBack,'0.54.42');
+  assert.equal(d.firmware.finalAck,false);
+  assert.equal(d.firmware.fonts,'untouched');
+ }
+});
+test('wrong version, model or .42 profile never confirms the requested build',async()=>{
+ for(const opt of [{version:'HRV1V0.54.41<?F1'},{sample:'5a524d310030c0750078'},{model:'OTHER!'}]){
+  const r=radio({finalReply:[],...opt}),session={},fractions=[];
+  await assert.rejects(installFirmware(r.io,fw,(_,f)=>fractions.push(f),noDelay,release,session),/Startup unconfirmed/);
+  assert.equal(session.flash,undefined);
+  assert.ok(fractions.every(n=>n<1));
+  assert.equal(r.writes.length,0);
+ }
+});
+test('a malformed or rejected final reply cannot use startup recovery',async()=>{
+ for(const finalReply of [[170,69,225],[170,3,6],frame(69,225,[]),frame(3,6,[])]){
+  const r=radio({finalReply}),session={};
+  await assert.rejects(installFirmware(r.io,fw,()=>{},noDelay,release,session));
+  assert.equal(session.flash,undefined);
+  assert.equal(r.commands.length,123);
+ }
+});
+test('full install after missing final reply still checks live version before fonts',async()=>{
+ const r=radio({finalReply:[]}),session={};pack.copy(r.chip);
+ await install(r.io,fw,pack,true,()=>{},noDelay,release,session);
+ assert.equal(session.flash.finalAck,false);
+ assert.equal(session.flash.versionReadBack,release.version);
+ assert.equal(r.writes.length,0);
+ const mismatch=radio({finalReply:[],version:'HRV1V0.54.41<?F1'});
+ await assert.rejects(mismatch.run(true),/Startup unconfirmed/);
+ assert.equal(mismatch.writes.length,0);
+});
+
+test('damaged positive replies are flagged without skipping or replaying a block',async()=>{
+ const r=radio({blockReply(i,_,reply){
+   if([0,59,119].includes(i)){reply[6]^=1;return reply;}
+ }}),session={},progress=[];
+ await installFirmware(r.io,fw,(label,f)=>progress.push([label,f]),noDelay,release,session);
+ assert.deepEqual(r.kdh,[1,4,...Array(120).fill(3),69]);
+ assert.deepEqual(r.commands,Array(123).fill(170));
+ assert.deepEqual(Buffer.concat(r.pages).subarray(0,fw.length),fw);
+ assert.deepEqual(progress.at(-1),['Transfer finished with warnings',1]);
+ const d=diagnostic('NRF','',{...session,build:release,mode:'firmware'}).firmware;
+ assert.equal(d.blocksAcknowledged,117);
+ assert.deepEqual(d.unverifiedBlocks,[1,60,120]);
+ assert.equal(d.finalAck,true);
+ assert.equal(d.fonts,'untouched');
+});
+test('a damaged final checksum runs the startup check once and keeps the warning',async()=>{
+ const r=radio({rejectAt:69}),session={},progress=[];
+ await installFirmware(r.io,fw,(label,f)=>progress.push([label,f]),noDelay,release,session);
+ assert.deepEqual(progress.at(-1),['Transfer finished with warnings',1]);
+ assert.deepEqual(r.commands.slice(123),[80,70,77,83,82,90,82,90,69]);
+ assert.equal(r.kdh.filter(x=>x===69).length,1);
+ const d=diagnostic('NRF','',{...session,build:release,mode:'firmware'}).firmware;
+ assert.equal(d.finalAck,false);
+ assert.equal(d.finalChecksumWarning,true);
+ assert.equal(d.versionReadBack,release.version);
+ const wrong=radio({rejectAt:69,model:'OTHER!'});
+ await assert.rejects(installFirmware(wrong.io,fw,()=>{},noDelay,release,session),/Startup unconfirmed/);
+ assert.equal(session.flash,undefined);
+ assert.equal(wrong.writes.length,0);
+ const incomplete=diagnostic('NRF','',{...session,build:release,mode:'firmware'});
+ assert.equal(incomplete.source,'uat-startup-unconfirmed');
+ assert.equal(incomplete.firmware.finalAck,false);
+ assert.equal(incomplete.firmware.versionReadBack,null);
+ assert.equal(incomplete.firmware.finalChecksumWarning,true);
+});
+test('both 0xE2 response formats retry exactly the same block before advancing',async()=>{
+ const copies=[],delays=[],session={},fractions=[];
+ const r=radio({blockReply(i,packet){
+   if(i!==49)return;
+   copies.push(packet);
+   if(copies.length===1)return frame(3,226,[]);
+   if(copies.length===2)return frame(226,0,[]);
+ }});
+ await installFirmware(r.io,fw,(_,f)=>fractions.push(f),async ms=>delays.push(ms),release,session);
+ assert.equal(copies.length,3);
+ assert.deepEqual(copies[0],copies[1]);
+ assert.deepEqual(copies[0],copies[2]);
+ assert.deepEqual(Buffer.concat(r.pages).subarray(0,fw.length),fw);
+ assert.deepEqual(r.kdh,[1,4,...Array(122).fill(3),69]);
+ assert.equal(delays.filter(x=>x===100).length,2);
+ assert.ok(fractions.slice(1).every((f,i)=>f>=fractions[i]));
+ assert.deepEqual(session.flash.retriedBlocks,[50,50]);
+ assert.equal(session.flash.blocksAcknowledged,120);
+ assert.deepEqual(session.flash.unverifiedBlocks,[]);
+});
+test('persistent rejection cannot advance to the next block or finalize',async()=>{
+ const r=radio({blockReply:i=>i===49?frame(3,226,[]):null}),session={};
+ await assert.rejects(installFirmware(r.io,fw,()=>{},noDelay,release,session),/block 50 three times/);
+ assert.equal(r.pages.length,49);
+ assert.deepEqual(r.kdh,[1,4,...Array(52).fill(3)]);
+ assert.equal(session.flash,undefined);
+});
+test('negative or malformed block replies never become positive acknowledgements',async()=>{
+ const bad=frame(3,226,[]),trailer=frame(3,6,[]),status=frame(3,228,[]);
+ bad[6]^=1;trailer[7]=0;status[2]=6;
+ for(const reply of [bad,trailer,status,frame(3,227,[]),frame(228,0,[]),frame(226,228,[])]){
+  const r=radio({blockReply:()=>reply}),session={};
+  await assert.rejects(installFirmware(r.io,fw,()=>{},noDelay,release,session));
+  assert.deepEqual(r.kdh,[1,4,3]);
+  assert.equal(session.flash,undefined);
+ }
+});
+test('combined installation reports both damaged replies independently of font verification',async()=>{
+ const r=radio({rejectAt:69,blockReply(i,_,reply){if(i===119){reply[5]^=1;return reply;}}}),session={};
+ pack.copy(r.chip);
+ await install(r.io,fw,pack,true,()=>{},noDelay,release,session);
+ const d=diagnostic('NRF','',{...session,build:release,mode:'full',verified:true}).firmware;
+ assert.equal(d.blocksAcknowledged,119);
+ assert.deepEqual(d.unverifiedBlocks,[120]);
+ assert.equal(d.finalChecksumWarning,true);
+ assert.equal(d.finalAck,false);
+ assert.equal(d.fonts,'verified');
+ assert.equal(r.writes.length,0);
 });
