@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // KDH framing adapted from Ham-Rx Universal 1.3.2 and FlintWave 19e7849.
-// The CPS extension is specific to Ham-Rx BF-F8HP Pro NRF.
+// The CPS extension is specific to Ham-Rx BF-F8HP Pro.
 export const previous = Object.freeze({
   version:'0.54.13',
   firmware:'ab3d4583048a75e96c100243af68394cc883fa1a27df8898aace5f201b8e9d17',
@@ -121,10 +121,17 @@ const classic41=Object.freeze({version:'0.54.41',firmware:'71538febbb3774b73c072
 const classic42=Object.freeze({version:'0.54.42',firmware:'80bbefe3f686a733a0bf9cba4e03df9493ca1704477f8ffc1d43a20c2e3b7883',size:122880,fonts:previous.fonts});
 export const release=Object.freeze({version:'0.54.43',firmware:'339215a95989f39b70ad2ebf9138e662d02ce79485e160af9e8c2a50e423a8e2',size:122880,fonts:previous.fonts});
 export const builds=Object.freeze([release,classic42,classic41,classic38,classic37,classic36,classic35,classic34,classic33,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+// B uses its own application, hardware drivers and CPS identity. The
+// historical NRF builds remain a separate list for rollback.
+export const nrfb=Object.freeze({variant:'NRFB',version:'0.54.43',firmware:'02b29562c7b26d8654985b195e5fbd3e18350831ca3fc65008537fa071929987',size:122880,fonts:release.fonts});
+const identity=build=>ascii((build===nrfb?'HRV1B':'HRV1V')+build.version+'<?F1');
 export function selectBuild(params,variant){
-  // Every current image, including pinned releases, targets NRF.
-  if(variant!=='NRF')return;
   const pins=params.getAll('build');
+  if(variant==='NRFB'){
+    if(!pins.length||(pins.length===1&&pins[0]===nrfb.version))return nrfb;
+    return;
+  }
+  if(variant!=='NRF')return;
   if(!pins.length)return release;
   if(pins.length===1)return builds.find(b=>b.version===pins[0]);
 }
@@ -137,7 +144,7 @@ export async function hash(data){
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
 }
 export async function validateFirmware(image,build=release){
-  check(builds.includes(build),'Unrecognized build.');
+  check(build===nrfb||builds.includes(build),'Unrecognized build.');
   check(image.length===(build.size??122820) && await hash(image)===build.firmware,'Firmware integrity check failed. Reload UAT.');
 }
 export async function validate(image,pack,build=release){
@@ -245,7 +252,7 @@ async function flash(io,image,progress,pause,weight,session){
 // Use two firmware-tag reads after a missing final reply. No font or channel access.
 async function confirmStartup(io,build,transfer,session){
   for(let i=0;i<2;i++){
-    check(same(await read(io,0x4856,16),ascii('HRV1V'+build.version+'<?F1')),'The running version does not match V'+build.version+'.');
+    check(same(await read(io,0x4856,16),identity(build)),'The running version does not match V'+build.version+'.');
     if(['0.54.42','0.54.43'].includes(build.version)){
       await io.write(ascii('ZRM1'));
       const sample=await io.take(10,800);
@@ -317,7 +324,7 @@ export async function enter(io,afterFlash,progress,pause){
 }
 async function identify(io,build){
   for(let i=0;i<2;i++){
-    check(same(await read(io,0x4856,16),ascii('HRV1V'+build.version+'<?F1')),'This radio needs Ham-Rx NRF V'+build.version+'. Verify the selected build and radio version.');
+    check(same(await read(io,0x4856,16),identity(build)),'This radio needs Ham-Rx '+(build.variant??'NRF')+' V'+build.version+'. Verify the selected build and radio version.');
     check(same(await read(io,0x484d,16),bytes(72,82,53,1,196,96,21,0,83,70,68,80,0,1,1,255)),'Unexpected storage chip. No further writes.');
   }
 }

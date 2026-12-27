@@ -12,7 +12,7 @@ function fixture(){
  b[0x902a]=128;b[0x9036]=90;b[0x7fe0]=42;b[0xafff]=11;b[0xdfff]=12;
  return encode(b,blank());
 }
-function radio({corrupt=false,reject=false,badModel=false,wrongStorage=false,version='0.54.15'}={}){
+function radio({variant='NRF',corrupt=false,reject=false,badModel=false,wrongStorage=false,version='0.54.15'}={}){
  const image=fixture(),writes=[];
  let reply,exits=0;
  const io={
@@ -23,7 +23,7 @@ function radio({corrupt=false,reject=false,badModel=false,wrongStorage=false,ver
    else if(cmd===77)reply=new TextEncoder().encode(badModel?'WRONG!':'5RTECH');
    else if(cmd===69){exits++;reply=ack;}
    else if(cmd===82){
-    if(n===16&&a===0x4856){reply=Uint8Array.of(...frame,...new TextEncoder().encode('HRV1V'+version+'<?F1'));return;}
+    if(n===16&&a===0x4856){reply=Uint8Array.of(...frame,...new TextEncoder().encode((variant==='NRFB'?'HRV1B':'HRV1V')+version+'<?F1'));return;}
     if(n===33){reply=Uint8Array.of(...frame,...image.slice(a*32,a*32+32),165);if(wrongStorage)reply[21]^=1;return;}
     assert.equal(n,64);reply=Uint8Array.of(...frame,...wire(image.subarray(a,a+64)));
     if(corrupt&&writes.length)reply[5]^=1;
@@ -92,8 +92,8 @@ test('Names and independent links including the highest bit survive DAT, IMG, CS
  const bad=saveDat(r);bad[bad.length-1]^=1;
  assert.throws(()=>openDat(bad),/directory/);
 });
-for(const version of ['0.54.41','0.54.42','0.54.43']) test(version+' Zone-only changes leave the channel sectors alone and the radio reads back the same links',async()=>{
- const r=radio({version});
+for(const [variant,version] of [['NRF','0.54.41'],['NRF','0.54.42'],['NRF','0.54.43'],['NRFB','0.54.43']]) test(variant+' '+version+' Zone-only changes leave the channel sectors alone and the radio reads back the same links',async()=>{
+ const r=radio({version,variant});
  const root=changeLayout(decode(r.image),40);
  root.areaName[39]='Forty';root.linkZone[39]=1;
  const before=r.image.slice();

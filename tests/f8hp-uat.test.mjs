@@ -169,12 +169,13 @@ test('Web Serial transport handles partial and coalesced reads and releases lock
  assert.ok(closed&&!port.writable.locked&&!port.readable.locked);
 });
 
-import {selectBuild,release} from '../scripts/f8hp/install.mjs';
+import {selectBuild,release,nrfb} from '../scripts/f8hp/install.mjs';
 import {extendedNames} from '../scripts/f8hp-cable.mjs';
 test('only an explicit NRF choice can resolve current or pinned NRF images',()=>{
  for(const query of ['','variant=NRF','build=0.54.30',...builds.map(b=>'build='+b.version)]){
   const params=new URLSearchParams(query);
-  for(const variant of [undefined,null,'','NRFB','NRFB-YP07','NFRB','nrf','other']){
+  assert.ok([undefined,nrfb].includes(selectBuild(params,'NRFB')));
+  for(const variant of [undefined,null,'','NRFB-YP07','NFRB','nrf','other']){
    assert.equal(selectBuild(params,variant),undefined);
   }
  }
@@ -411,4 +412,56 @@ test('combined installation reports both damaged replies independently of font v
  assert.equal(d.finalAck,false);
  assert.equal(d.fonts,'verified');
  assert.equal(r.writes.length,0);
+});
+
+const bImage=await readFile('scripts/f8hp/NRFB_ONLY_Ham-Rx_V0.54.43_Experimental.kdhx');
+test('NRFB uses a separate .43 image and cannot inherit NRF history or a URL choice',async()=>{
+ for(const q of ['','variant=NRF','build=0.54.43']){
+  const params=new URLSearchParams(q);
+  assert.equal(selectBuild(params),undefined);
+  assert.equal(selectBuild(params,'NRFB'),nrfb);
+  assert.equal(selectBuild(params,'NRF'),release);
+ }
+ for(const q of ['build=','build=0.54.43&build=0.54.43',...builds.slice(1).map(x=>'build='+x.version)]){
+  assert.equal(selectBuild(new URLSearchParams(q),'NRFB'),undefined);
+ }
+ assert.notEqual(nrfb.firmware,release.firmware);
+ for(const [build,file] of [[nrfb,fw],[release,bImage]]){
+  const r=radio();
+  await assert.rejects(installFirmware(r.io,file,()=>{},noDelay,build),/integrity/);
+  assert.deepEqual(r.commands,[]);
+ }
+});
+test('NRFB full install programs only the B image then verifies the matching firmware and shared pack',async()=>{
+ const r=radio({version:'HRV1B0.54.43<?F1'}),session={};
+ await install(r.io,bImage,pack,true,()=>{},noDelay,nrfb,session);
+ assert.deepEqual(Buffer.concat(r.pages),bImage);
+ assert.deepEqual(r.chip,pack);
+ assert.deepEqual(r.kdh,[1,4,...Array(120).fill(3),69]);
+ const report=diagnostic('NRFB','',{...session,mode:'full',build:nrfb,verified:true});
+ assert.equal(report.firmware.sha256,nrfb.firmware);
+ assert.equal(report.firmware.fonts,'verified');
+ assert.equal(report.selectedVariant,'NRFB');
+});
+test('NRFB firmware only, font resume and restart checks discriminate the two .43 profiles',async()=>{
+ const id='HRV1B0.54.43<?F1';
+ for(const finalReply of [undefined,[]]){
+  const r=radio({version:id,finalReply}),session={};
+  await installFirmware(r.io,bImage,()=>{},noDelay,nrfb,session);
+  assert.deepEqual(Buffer.concat(r.pages),bImage);
+  assert.equal(r.writes.length,0);
+  assert.equal(session.flash.finalAck,!finalReply);
+  if(finalReply)assert.equal(session.flash.versionReadBack,'0.54.43');
+ }
+ const fonts=radio({version:id});
+ await install(fonts.io,bImage,pack,false,()=>{},noDelay,nrfb);
+ assert.deepEqual(fonts.chip,pack);
+ assert.equal(fonts.kdh.length,0);
+ for(const [version,build,file] of [[id,release,fw],['HRV1V0.54.43<?F1',nrfb,bImage]]){
+  const r=radio({version});
+  await assert.rejects(install(r.io,file,pack,false,()=>{},noDelay,build),/needs Ham-Rx/);
+  assert.equal(r.writes.length,0);
+  const again=radio({version,finalReply:[]});
+  await assert.rejects(installFirmware(again.io,file,()=>{},noDelay,build),/Startup unconfirmed/);
+ }
 });

@@ -78,6 +78,7 @@ function checkChannels(expected,image){
 }
 const firmwareId=async io=>{
  const tag=new TextDecoder().decode(await read(io,0x4856,16));
+ if(tag==='HRV1B0.54.43<?F1')return '0.54.43';
  return /^HRV1V(\d+\.\d+\.\d+)<\?F1$/.exec(tag)?.[1]??'unrecognized';
 };
 // Independent read of each populated 32-byte record through Classic's raw

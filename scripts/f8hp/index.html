@@ -37,14 +37,15 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 </div>
 </fieldset>
 <div role="status" aria-live="polite">
-<aside id="unavailable" hidden><strong>NRFB firmware is not available yet.</strong> This radio needs a separate Ham-Rx build. Installing NRF firmware could leave it unusable. To help compare variants without flashing, open Tools &amp; Info in the programmer and choose Diagnostics.</aside>
+<aside id="unavailable" hidden>That build is unavailable for NRFB. Reopen Firmware Update from the programmer for NRFB V0.54.43.</aside>
 <aside id="invalid" hidden>Unknown or ambiguous NRF build. Reopen Firmware Update from the programmer to use the current version.</aside>
 </div>
 <div id="package" hidden>
 <p>Classic V<span class="version">0.54.43</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
 <p><span id="notes">NRF V0.54.43 · Standard release with the same radio features and RAM snapshot as V0.54.42. Scan → Zone Layout selects 10 × 100, 20 × 50 or 40 × 25. Your 1,000 slots stay in place. The scan bar moves one block per channel change, including across linked zones. Press 0 during memory scan to skip a channel until the next scan. In single memory mode, recall Last heard with 1–3 during scan or 101–103 when idle. Scan → Resume Delay sets the pause. The white S-meter tick holds the peak for 0.7 seconds. Back up channels before installing.</span></p>
 <details id="switch" hidden><summary>Other NRF firmware versions</summary><div id="versions"></div></details>
-<aside><strong>Experimental · NRF only</strong> — The installer cannot check your selection. Using NRF firmware on an NRFB radio can leave it unusable. V0.54.43 has passed simulation. Keep a backup before flashing.</aside>
+<aside id="nrfWarning"><strong>Experimental · NRF only</strong> — The installer cannot check your selection. Using NRF firmware on an NRFB radio can leave it unusable. V0.54.43 has passed simulation. Keep a backup before flashing.</aside>
+<aside id="bWarning" hidden><strong>NRFB V0.54.43 · UAT hardware test</strong><br>Only for a display showing NRFB or NRFB-YP07. This build has passed simulation. It has yet to be tested on a physical NRFB. Back up the radio first and keep BTECH’s NRFB_ONLY recovery file. The loader cannot confirm your selection.</aside>
 <section>
 <div class="line"><strong>Install over USB</strong><small>120 firmware blocks &nbsp;·&nbsp; 48 KiB font pack</small></div>
 <ol><li>Keep a backup and a charged battery. Close other cable apps. Connect the K1 programming cable firmly.</li>
@@ -71,10 +72,18 @@ import {install,installFirmware,validateFirmware,release as current,builds,selec
 import {withCable} from './serial.mjs';
 import {diagnostic,reportPanel} from './diagnostics.mjs';
 const $=s=>document.querySelector(s);
+const nrfNotes=$('#notes').textContent;
 function describeBuild(release){
+  const b=release.variant==='NRFB';
+  $('#nrfWarning').hidden=b;
+  $('#bWarning').hidden=!b;
+  $('#full').textContent='Install '+(b?'NRFB':'NRF')+' firmware + fonts';
+  $('#firmware').textContent='Install '+(b?'NRFB':'NRF')+' firmware only';
+  $('#notes').textContent=b?'NRFB V0.54.43 · Test reception, audio, scanning, linked zones and channel reads after restart. Please save the optional diagnostic report for K4RJM.':nrfNotes;
   const url=new URL(location.href);
   $('#versions').replaceChildren();
   for(const el of document.querySelectorAll('.version'))el.textContent=release.version;
+  if(b)return;
   if(release.version==='0.54.22')$('#notes').textContent='BK4819 audio test · Single mode · Hexadecimal. Above waveform from left to right are chip ID, AF input, full register 6F and voice output 64. Below are plotted level, minimum, maximum and passive ADC0 (FFFF if unavailable). The meter only reads RF registers.';
   else if(release.version==='0.54.21')$('#notes').textContent='Page diagnostic · Single mode · Hexadecimal. Above waveform from left to right are chip ID, register 90, full AF register and register 94. Below are AF level, minimum, maximum and passive ADC0 (FFFF if unavailable). Return to V0.54.26 after testing.';
   else if(release.version==='0.54.20')$('#notes').textContent='Audio diagnostic · Single mode · Hexadecimal. Above waveform, left to right: RSSI register, page readback, full AF register, register 96. Below: AF level, minimum, maximum, last stock ADC0 sample since previous update (FFFF if unavailable). Use V0.54.26 after testing.';
@@ -115,7 +124,7 @@ window.isInstalling=()=>busy;
 if(window.parent!==window)document.querySelector('header a').hidden=true;
 function lock(){
   $('#variant').disabled=busy;
-  $('#switch').hidden=busy||!ready;
+  $('#switch').hidden=busy||!ready||variant()==='NRFB';
   for(const button of buttons)button.disabled=busy||!ready;
 }
 function progress(label,n){
@@ -199,7 +208,7 @@ async function chooseVariant(){
   firmware=undefined;
   release=selectedBuild();
   lock();
-  $('#unavailable').hidden=variant()!=='NRFB';
+  $('#unavailable').hidden=variant()!=='NRFB'||!!release;
   $('#invalid').hidden=variant()!=='NRF'||!!release;
   $('#package').hidden=!release;
   $('#verification').hidden=!release;
