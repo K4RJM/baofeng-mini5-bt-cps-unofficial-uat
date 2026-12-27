@@ -118,8 +118,9 @@ const classic36=Object.freeze({version:'0.54.36',firmware:'cc9bbcd3a6abf576b9d33
 const classic37=Object.freeze({version:'0.54.37',firmware:'daecf50aa0940d8b848aff132b87683f30371e586ba00b21bcd8daec31446701',size:122880,fonts:previous.fonts});
 const classic38=Object.freeze({version:'0.54.38',firmware:'ab65581447300d761bb5317accf99c8f85321ab8ff5012bbb4c62531c2ff23a6',size:122880,fonts:previous.fonts});
 const classic41=Object.freeze({version:'0.54.41',firmware:'71538febbb3774b73c072d8341d82fac543680ea5b73bb3e5f0ad3af27935915',size:122880,fonts:previous.fonts});
-export const release=Object.freeze({version:'0.54.42',firmware:'80bbefe3f686a733a0bf9cba4e03df9493ca1704477f8ffc1d43a20c2e3b7883',size:122880,fonts:previous.fonts});
-export const builds=Object.freeze([release,classic41,classic38,classic37,classic36,classic35,classic34,classic33,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+const classic42=Object.freeze({version:'0.54.42',firmware:'80bbefe3f686a733a0bf9cba4e03df9493ca1704477f8ffc1d43a20c2e3b7883',size:122880,fonts:previous.fonts});
+export const release=Object.freeze({version:'0.54.43',firmware:'339215a95989f39b70ad2ebf9138e662d02ce79485e160af9e8c2a50e423a8e2',size:122880,fonts:previous.fonts});
+export const builds=Object.freeze([release,classic42,classic41,classic38,classic37,classic36,classic35,classic34,classic33,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
 export function selectBuild(params,variant){
   // Every current image, including pinned releases, targets NRF.
   if(variant!=='NRF')return;
@@ -245,11 +246,11 @@ async function flash(io,image,progress,pause,weight,session){
 async function confirmStartup(io,build,transfer,session){
   for(let i=0;i<2;i++){
     check(same(await read(io,0x4856,16),ascii('HRV1V'+build.version+'<?F1')),'The running version does not match V'+build.version+'.');
-    if(build.version==='0.54.42'){
+    if(['0.54.42','0.54.43'].includes(build.version)){
       await io.write(ascii('ZRM1'));
       const sample=await io.take(10,800);
       const sp=sample[8]|sample[9]<<8;
-      check(same(sample.slice(0,4),ascii('ZRM1'))&&sp===(build.ramTest?0x7800:0x7820),'The running .42 build differs from the selected build. Check Radio Info.');
+      check(same(sample.slice(0,4),ascii('ZRM1'))&&sp===(build.ramTest?0x7800:0x7820),'The running build differs from the selected build. Check Radio Info.');
     }
   }
   transfer.versionReadBack=build.version;

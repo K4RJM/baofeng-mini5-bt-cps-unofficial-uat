@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {checkLoader,install,installFirmware,builds,previous,frame,fontFrame} from '../scripts/f8hp/install.mjs';
 import {diagnostic} from '../scripts/f8hp/diagnostics.mjs';
 import {withCable} from '../scripts/f8hp/serial.mjs';
-const fw=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.42_Experimental.kdhx');
+const fw=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.43_Experimental.kdhx');
 const pack=await readFile('scripts/f8hp/Ham-Rx_V0.54.13_Fonts_110000.bin');
 const noDelay=async()=>{};
 function radio(options={}){
@@ -39,7 +39,7 @@ function radio(options={}){
    else if(data[0]===82){
     const a=data.readUInt16BE(1);
     let answer;
-    if(a===0x4856)answer=Buffer.from(options.version||'HRV1V0.54.42<?F1');
+    if(a===0x4856)answer=Buffer.from(options.version||'HRV1V0.54.43<?F1');
     else if(a===0x484d)answer=Buffer.from(options.id||'48523501c460150053464450000101ff','hex');
     else{
      assert.ok(a>=0x8800&&a<0x8e00);
@@ -117,7 +117,7 @@ test('previous build keeps its own firmware hash and identity with shared fonts'
  const old=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.13_Experimental.kdhx');
  const r=radio({version:'HRV1V0.54.13<?F1'});
  await assert.rejects(install(r.io,fw,pack,true,()=>{},noDelay,previous),/integrity/);
- await assert.rejects(r.run(),/0\.54\.42/);
+ await assert.rejects(r.run(),/0\.54\.43/);
  assert.equal(r.writes.length+r.pages.length,0);
  assert.equal(await install(r.io,old,pack,true,()=>{},noDelay,previous),1521);
  assert.deepEqual(Buffer.concat(r.pages).slice(0,old.length),old);
@@ -188,8 +188,10 @@ test('NRF default, pinned rollback and bad pins',()=>{
  assert.equal(extendedNames('0.54.33'),true);
  assert.equal(select('build=0.54.30').version,'0.54.30');
  assert.equal(select('build=0.54.29').version,'0.54.29');
- assert.equal(release.version,'0.54.42');
- assert.equal(select('build=0.54.42'),release);
+ assert.equal(release.version,'0.54.43');
+ assert.equal(select('build=0.54.43'),release);
+ assert.equal(select('build=0.54.42').version,'0.54.42');
+ assert.equal(extendedNames('0.54.42'),true);
  assert.equal(select('build=0.54.41').version,'0.54.41');
  assert.equal(extendedNames('0.54.41'),true);
  assert.equal(select('build=0.54.41').fonts,release.fonts);
@@ -293,12 +295,12 @@ test('reboot without complete final reply verifies the running build twice and l
   assert.equal(r.writes.length,0);
   assert.equal(r.closed,true);
   const d=diagnostic('NRF','',{...session,build:release,mode:'firmware'});
-  assert.equal(d.firmware.versionReadBack,'0.54.42');
+  assert.equal(d.firmware.versionReadBack,'0.54.43');
   assert.equal(d.firmware.finalAck,false);
   assert.equal(d.firmware.fonts,'untouched');
  }
 });
-test('wrong version, model or .42 profile never confirms the requested build',async()=>{
+test('wrong version, model or .43 profile never confirms the requested build',async()=>{
  for(const opt of [{version:'HRV1V0.54.41<?F1'},{sample:'5a524d310030c0750078'},{model:'OTHER!'}]){
   const r=radio({finalReply:[],...opt}),session={},fractions=[];
   await assert.rejects(installFirmware(r.io,fw,(_,f)=>fractions.push(f),noDelay,release,session),/Startup unconfirmed/);
