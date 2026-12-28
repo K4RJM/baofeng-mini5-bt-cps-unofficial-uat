@@ -119,8 +119,9 @@ const classic37=Object.freeze({version:'0.54.37',firmware:'daecf50aa0940d8b848af
 const classic38=Object.freeze({version:'0.54.38',firmware:'ab65581447300d761bb5317accf99c8f85321ab8ff5012bbb4c62531c2ff23a6',size:122880,fonts:previous.fonts});
 const classic41=Object.freeze({version:'0.54.41',firmware:'71538febbb3774b73c072d8341d82fac543680ea5b73bb3e5f0ad3af27935915',size:122880,fonts:previous.fonts});
 const classic42=Object.freeze({version:'0.54.42',firmware:'80bbefe3f686a733a0bf9cba4e03df9493ca1704477f8ffc1d43a20c2e3b7883',size:122880,fonts:previous.fonts});
-export const release=Object.freeze({version:'0.54.43',firmware:'339215a95989f39b70ad2ebf9138e662d02ce79485e160af9e8c2a50e423a8e2',size:122880,fonts:previous.fonts});
-export const builds=Object.freeze([release,classic42,classic41,classic38,classic37,classic36,classic35,classic34,classic33,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+const classic43=Object.freeze({version:'0.54.43',firmware:'339215a95989f39b70ad2ebf9138e662d02ce79485e160af9e8c2a50e423a8e2',size:122880,fonts:previous.fonts});
+export const release=Object.freeze({version:'0.54.44',firmware:'970fa314bfb865649d32c245dcef3ca16d9701242ab78ef3c4e067e572320dab',size:122880,fonts:previous.fonts,tools:'8064c89d53b045a350f4df0cf0f31e3678a7b06c02ac87eb1bec9733682c5625',toolSize:7488});
+export const builds=Object.freeze([release,classic43,classic42,classic41,classic38,classic37,classic36,classic35,classic34,classic33,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
 // B uses its own application, hardware drivers and CPS identity. The
 // historical NRF builds remain a separate list for rollback.
 export const nrfb=Object.freeze({variant:'NRFB',version:'0.54.43',firmware:'02b29562c7b26d8654985b195e5fbd3e18350831ca3fc65008537fa071929987',size:122880,fonts:release.fonts});
@@ -165,6 +166,9 @@ export function frame(cmd,index,data){
 }
 export function fontFrame(i,data){
   check(Number.isInteger(i)&&i>=0&&i<1536&&data.length===32,'Invalid font block.');
+  return storageFrame(i,data);
+}
+function storageFrame(i,data){
   const msg=bytes(88,72,70,49,i,i>>8,~i,~(i>>8),...data);
   let c=0;
   for(const x of msg)c=Math.imul(c,33)^x;
@@ -253,7 +257,7 @@ async function flash(io,image,progress,pause,weight,session){
 async function confirmStartup(io,build,transfer,session){
   for(let i=0;i<2;i++){
     check(same(await read(io,0x4856,16),identity(build)),'The running version does not match V'+build.version+'.');
-    if(['0.54.42','0.54.43'].includes(build.version)){
+    if(['0.54.42','0.54.43','0.54.44'].includes(build.version)){
       await io.write(ascii('ZRM1'));
       const sample=await io.take(10,800);
       const sp=sample[8]|sample[9]<<8;
@@ -396,4 +400,64 @@ async function fontStage(io,pack,full,progress,pause,build,base,transfer,session
   }
   progress((count?'Fonts installed and verified.':'Fonts already installed and verified.')+' Restart the radio normally.',1);
   return count;
+}
+
+// Paired .44 extension in the NRF's separate 0x120000 slot. Never erase.
+export async function validateTools(data,build){
+  check(build===release&&build.tools&&data?.length===build.toolSize&&await hash(data)===build.tools,
+    'NRF Sky View package mismatch. Reload UAT.');
+}
+export async function installTools(io,image,tools,pack,mode,progress=()=>{},pause=wait,build=release,session={}){
+  check(['update','full','tools'].includes(mode),'Unknown NRF installation mode.');
+  await validateTools(tools,build);
+  if(mode==='full')await validate(image,pack,build);
+  else await validateFirmware(image,build);
+  delete session.flash;
+  delete session.pendingTransfer;
+  const transfer=mode==='tools'?null:await flash(io,image,progress,pause,.34,session);
+  const base=transfer ? .36 : 0;
+  await enter(io,!!transfer,progress,pause);
+  let failure;
+  try{
+    if(transfer&&!transfer.finalAck)await confirmStartup(io,build,transfer,session);
+    await identify(io,build);
+    const end=mode==='full' ? .61 : 1;
+    const count=tools.length/32;
+    const chunk=i=>tools.subarray(32*i,32*i+32);
+    const stage=(label,f)=>progress(label,base+(end-base)*f);
+    const todo=[];
+    for(let i=0;i<count;i++){
+      const old=await block(io,2048+i);
+      if(!same(old,chunk(i))){
+        check(old.every(b=>b===255),'Sky View slot has different data at block '+i+'. No storage erased. Save the diagnostic report.');
+        todo.push(i);
+      }
+      if(i%8===0)stage('Checking Sky View + RX Info',.3*i/count);
+    }
+    await identify(io,build);
+    for(const [k,i] of todo.entries()){
+      await io.write(storageFrame(2048+i,chunk(i)));
+      check((await io.take(1,3000))[0]===6,'Sky View block '+i+' was not acknowledged.');
+      check(same(await block(io,2048+i),chunk(i)),'Sky View readback failed at block '+i+'.');
+      if(k%4===0)stage('Installing Sky View + RX Info',.3+.4*(k+1)/todo.length);
+    }
+    const verify=new Uint8Array(tools.length);
+    for(let i=0;i<count;i++){
+      verify.set(await block(io,2048+i),32*i);
+      if(i%8===0)stage('Verifying Sky View + RX Info',.7+.3*i/count);
+    }
+    check(await hash(verify)===build.tools,'Sky View verification failed.');
+    session.toolsVerified=true;
+    if(mode==='full'){
+      await fonts(io,pack,(s,n)=>progress(s,end+(1-end)*n),build);
+      session.verified=true;
+    }
+  }catch(e){failure=e;throw e;}
+  finally{
+    try{
+      await io.write(bytes(69));
+      check((await io.take(1,2500))[0]===6,'Cable exit unconfirmed. Restart normally.');
+    }catch(e){if(!failure)throw Error('Data verified. Exit unconfirmed. Power cycle the radio normally.');}
+  }
+  progress('Verified · restart normally to load Sky View and RX Info',1);
 }

@@ -4,11 +4,11 @@ import {readFile} from 'node:fs/promises';
 import {checkLoader,install,installFirmware,builds,previous,frame,fontFrame} from '../scripts/f8hp/install.mjs';
 import {diagnostic} from '../scripts/f8hp/diagnostics.mjs';
 import {withCable} from '../scripts/f8hp/serial.mjs';
-const fw=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.43_Experimental.kdhx');
+const fw=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.44_Experimental.kdhx');
 const pack=await readFile('scripts/f8hp/Ham-Rx_V0.54.13_Fonts_110000.bin');
 const noDelay=async()=>{};
 function radio(options={}){
- const chip=Buffer.alloc(49152,255),writes=[],commands=[],pages=[],kdh=[];
+ const chip=Buffer.alloc(options.tools?65536+options.tools.length:49152,255),writes=[],commands=[],pages=[],kdh=[];
  let reply,closed=false;
  const io={
   async write(msg){
@@ -39,10 +39,10 @@ function radio(options={}){
    else if(data[0]===82){
     const a=data.readUInt16BE(1);
     let answer;
-    if(a===0x4856)answer=Buffer.from(options.version||'HRV1V0.54.43<?F1');
+    if(a===0x4856)answer=Buffer.from(options.version||'HRV1V0.54.44<?F1');
     else if(a===0x484d)answer=Buffer.from(options.id||'48523501c460150053464450000101ff','hex');
     else{
-     assert.ok(a>=0x8800&&a<0x8e00);
+     assert.ok(a>=0x8800&&a<0x8e00||options.tools&&a>=0x9000&&a<0x9000+options.tools.length/32);
      const offset=(a-0x8800)*32;
      answer=Buffer.concat([chip.subarray(offset,offset+32),Buffer.from([165])]);
      if(options.badRead&&writes.length)answer[0]^=1;
@@ -55,7 +55,7 @@ function radio(options={}){
     assert.equal(i+data.readUInt16LE(6),65535);
     const offset=i*32;
     assert.ok(offset<chip.length&&chip.subarray(offset,offset+32).every(n=>n===255));
-    assert.deepEqual(data.slice(8,40),pack.slice(offset,offset+32));
+    assert.deepEqual(data.slice(8,40),offset>=65536?options.tools.slice(offset-65536,offset-65536+32):pack.slice(offset,offset+32));
     writes.push(i);data.copy(chip,offset,8,40);
     if(options.stop===writes.length)throw Error('Disconnected');
     reply=Buffer.from([6]);
@@ -117,7 +117,7 @@ test('previous build keeps its own firmware hash and identity with shared fonts'
  const old=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.13_Experimental.kdhx');
  const r=radio({version:'HRV1V0.54.13<?F1'});
  await assert.rejects(install(r.io,fw,pack,true,()=>{},noDelay,previous),/integrity/);
- await assert.rejects(r.run(),/0\.54\.43/);
+ await assert.rejects(r.run(),/0\.54\.44/);
  assert.equal(r.writes.length+r.pages.length,0);
  assert.equal(await install(r.io,old,pack,true,()=>{},noDelay,previous),1521);
  assert.deepEqual(Buffer.concat(r.pages).slice(0,old.length),old);
@@ -189,8 +189,8 @@ test('NRF default, pinned rollback and bad pins',()=>{
  assert.equal(extendedNames('0.54.33'),true);
  assert.equal(select('build=0.54.30').version,'0.54.30');
  assert.equal(select('build=0.54.29').version,'0.54.29');
- assert.equal(release.version,'0.54.43');
- assert.equal(select('build=0.54.43'),release);
+ assert.equal(release.version,'0.54.44');
+ assert.equal(select('build=0.54.44'),release);
  assert.equal(select('build=0.54.42').version,'0.54.42');
  assert.equal(extendedNames('0.54.42'),true);
  assert.equal(select('build=0.54.41').version,'0.54.41');
@@ -296,7 +296,7 @@ test('reboot without complete final reply verifies the running build twice and l
   assert.equal(r.writes.length,0);
   assert.equal(r.closed,true);
   const d=diagnostic('NRF','',{...session,build:release,mode:'firmware'});
-  assert.equal(d.firmware.versionReadBack,'0.54.43');
+  assert.equal(d.firmware.versionReadBack,'0.54.44');
   assert.equal(d.firmware.finalAck,false);
   assert.equal(d.firmware.fonts,'untouched');
  }
@@ -420,9 +420,9 @@ test('NRFB uses a separate .43 image and cannot inherit NRF history or a URL cho
   const params=new URLSearchParams(q);
   assert.equal(selectBuild(params),undefined);
   assert.equal(selectBuild(params,'NRFB'),nrfb);
-  assert.equal(selectBuild(params,'NRF'),release);
+  assert.equal(selectBuild(params,'NRF'),q.includes('build=')?builds[1]:release);
  }
- for(const q of ['build=','build=0.54.43&build=0.54.43',...builds.slice(1).map(x=>'build='+x.version)]){
+ for(const q of ['build=','build=0.54.43&build=0.54.43',...builds.filter(x=>x.version!==nrfb.version).map(x=>'build='+x.version)]){
   assert.equal(selectBuild(new URLSearchParams(q),'NRFB'),undefined);
  }
  assert.notEqual(nrfb.firmware,release.firmware);
@@ -464,4 +464,46 @@ test('NRFB firmware only, font resume and restart checks discriminate the two .4
   const again=radio({version,finalReply:[]});
   await assert.rejects(installFirmware(again.io,file,()=>{},noDelay,build),/Startup unconfirmed/);
  }
+});
+
+import {installTools,validateTools} from '../scripts/f8hp/install.mjs';
+const tools44=await readFile('scripts/f8hp/NRF_ONLY_Ham-Rx_V0.54.44_Tools.bin');
+test('NRF .44 paired tools use only the new slot, retain fonts and resume after a partial install', async()=>{
+ assert.equal(selectBuild(new URLSearchParams('build=0.54.44'),'NRFB'),undefined);
+ assert.equal(selectBuild(new URLSearchParams('build=0.54.43'),'NRF').version,'0.54.43');
+ assert.equal(extendedNames('0.54.44'),true);
+ for(const mode of ['full','update','tools']){
+   const r=radio({tools:tools44}),session={};
+   r.chip.set(tools44.subarray(0,32),65536);
+   const run=way=>installTools(r.io,fw,tools44,pack,way,()=>{},noDelay,release,session);
+   await run(mode);
+   assert.equal(r.pages.length,mode==='tools'?0:120);
+   assert.equal(session.toolsVerified,true);
+   assert.ok(r.closed);
+   assert.deepEqual(r.chip.slice(65536),tools44);
+   assert.ok(r.chip.slice(49152,65536).every(b=>b===255));
+   assert.ok(!r.writes.includes(2048));
+   if(mode==='full')assert.deepEqual(r.chip.slice(0,49152),pack);
+   else assert.ok(r.chip.slice(0,49152).every(b=>b===255));
+   const before=r.writes.length;
+   await run('tools');
+   assert.equal(r.writes.length,before);
+ }
+});
+test('NRF .44 refuses the wrong pair, conflicting data or unverified storage',async()=>{
+ await assert.rejects(validateTools(tools44,nrfb),/mismatch/);
+ await assert.rejects(validateTools(Buffer.alloc(tools44.length),release),/mismatch/);
+ for(const opts of [{conflict:true},{version:'HRV1B0.54.43<?F1'},{badRead:true}]){
+  const r=radio({...opts,tools:tools44});
+  if(opts.conflict)r.chip.fill(0x55,r.chip.length-32);
+  await assert.rejects(installTools(r.io,fw,tools44,null,'tools',()=>{},noDelay),/different data|needs Ham-Rx|readback failed/);
+  assert.equal(r.writes.length,opts.badRead?1:0);
+  assert.ok(r.closed);
+ }
+});
+test('NRF .44 recovers a missing loader exit before sending tools',async()=>{
+ const r=radio({tools:tools44,finalReply:[]}),session={};
+ await installTools(r.io,fw,tools44,null,'update',()=>{},noDelay,release,session);
+ assert.equal(session.flash.versionReadBack,'0.54.44');
+ assert.equal(session.toolsVerified,true);
 });

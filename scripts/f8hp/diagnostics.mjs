@@ -19,6 +19,7 @@ export function diagnostic(variant,payloadHex,transfer=null){
    report.source='uat-startup-unconfirmed';
   }
   report.firmware={
+   ...(build.tools?{tools:transfer.toolsVerified?'verified':'unconfirmed or unchanged'}:{}),
    version:build.version,sha256:build.firmware,blocksAcknowledged:flash.blocksAcknowledged,
    unverifiedBlocks:flash.unverifiedBlocks||[],retriedBlocks:flash.retriedBlocks||[],
    finalChecksumWarning:!!flash.finalChecksumWarning,

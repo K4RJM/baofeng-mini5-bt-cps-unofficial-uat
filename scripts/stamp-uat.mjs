@@ -51,7 +51,7 @@ if(!live){
  </script>`);
 }
 if(!live){
- const {release,builds,nrfb,validate}=await import('./f8hp/install.mjs');
+ const {release,builds,nrfb,validate,validateTools}=await import('./f8hp/install.mjs');
  const src='scripts/f8hp/',dest='dist/f8hp/';
  const pack=await readFile(src+'Ham-Rx_V0.54.13_Fonts_110000.bin');
  await mkdir(dest,{recursive:true});
@@ -63,6 +63,9 @@ if(!live){
   await validate(fw,pack,build);
   await writeFile(dest+'firmware-'+build.firmware+'.bin',fw);
  }
+ const tools=await readFile(src+'NRF_ONLY_Ham-Rx_V'+release.version+'_Tools.bin');
+ await validateTools(tools,release);
+ await writeFile(dest+'tools-'+release.tools+'.bin',tools);
  await writeFile(dest+'fonts-'+release.fonts+'.bin',pack);
 }
 await writeFile('dist/index.html',html);

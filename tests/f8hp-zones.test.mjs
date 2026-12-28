@@ -92,7 +92,7 @@ test('Names and independent links including the highest bit survive DAT, IMG, CS
  const bad=saveDat(r);bad[bad.length-1]^=1;
  assert.throws(()=>openDat(bad),/directory/);
 });
-for(const [variant,version] of [['NRF','0.54.41'],['NRF','0.54.42'],['NRF','0.54.43'],['NRFB','0.54.43']]) test(variant+' '+version+' Zone-only changes leave the channel sectors alone and the radio reads back the same links',async()=>{
+for(const [variant,version] of [['NRF','0.54.41'],['NRF','0.54.42'],['NRF','0.54.43'],['NRF','0.54.44'],['NRFB','0.54.43']]) test(variant+' '+version+' Zone-only changes leave the channel sectors alone and the radio reads back the same links',async()=>{
  const r=radio({version,variant});
  const root=changeLayout(decode(r.image),40);
  root.areaName[39]='Forty';root.linkZone[39]=1;
