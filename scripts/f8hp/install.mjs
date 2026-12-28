@@ -120,8 +120,9 @@ const classic38=Object.freeze({version:'0.54.38',firmware:'ab65581447300d761bb53
 const classic41=Object.freeze({version:'0.54.41',firmware:'71538febbb3774b73c072d8341d82fac543680ea5b73bb3e5f0ad3af27935915',size:122880,fonts:previous.fonts});
 const classic42=Object.freeze({version:'0.54.42',firmware:'80bbefe3f686a733a0bf9cba4e03df9493ca1704477f8ffc1d43a20c2e3b7883',size:122880,fonts:previous.fonts});
 const classic43=Object.freeze({version:'0.54.43',firmware:'339215a95989f39b70ad2ebf9138e662d02ce79485e160af9e8c2a50e423a8e2',size:122880,fonts:previous.fonts});
-export const release=Object.freeze({version:'0.54.44',firmware:'970fa314bfb865649d32c245dcef3ca16d9701242ab78ef3c4e067e572320dab',size:122880,fonts:previous.fonts,tools:'8064c89d53b045a350f4df0cf0f31e3678a7b06c02ac87eb1bec9733682c5625',toolSize:7488});
-export const builds=Object.freeze([release,classic43,classic42,classic41,classic38,classic37,classic36,classic35,classic34,classic33,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
+const classic44=Object.freeze({version:'0.54.44',firmware:'970fa314bfb865649d32c245dcef3ca16d9701242ab78ef3c4e067e572320dab',size:122880,fonts:previous.fonts,tools:'8064c89d53b045a350f4df0cf0f31e3678a7b06c02ac87eb1bec9733682c5625',toolSize:7488,toolBlock:2048});
+export const release=Object.freeze({version:'0.54.45',firmware:'68932518394180dab966411e89d78cddbf454ed7f7e8907c7187e8942d66a38a',size:122880,fonts:previous.fonts,tools:'a9a2b5ca3d81bf6e5a4ca95a1eb02e60851bdd340fccc2cf8cc90443f7fb5909',toolSize:7744,toolBlock:2304});
+export const builds=Object.freeze([release,classic44,classic43,classic42,classic41,classic38,classic37,classic36,classic35,classic34,classic33,scanFix,classic31,classic30,classic29,classic28,classic27,classic26,classic25,classic24,classic23,classic18,audioCheck,pageCheck,readings,probe,classic17,classic16,classic15,classic14,previous]);
 // B uses its own application, hardware drivers and CPS identity. The
 // historical NRF builds remain a separate list for rollback.
 export const nrfb=Object.freeze({variant:'NRFB',version:'0.54.43',firmware:'02b29562c7b26d8654985b195e5fbd3e18350831ca3fc65008537fa071929987',size:122880,fonts:release.fonts});
@@ -245,7 +246,18 @@ async function flash(io,image,progress,pause,weight,session){
     await pause(20);
   }
   progress('120 / 120 blocks sent. Waiting up to 10 seconds for restart. Keep the cable connected.',weight);
-  const end=await kdh(io,69,0,bytes());
+  let end;
+  try{end=await kdh(io,69,0,bytes());}
+  catch(error){
+    // Web Serial can report a break precisely when the loader resets.
+    // Record only the completed block transfer. Do not infer final success.
+    if(session&&(error.name==='BreakError'||/^Break received\.?$/i.test(error.message))){
+      session.pendingTransfer={payloadHex,blocksAcknowledged:120-uncertain.length,
+        finalAck:false,unverifiedBlocks:uncertain,retriedBlocks:retried,finalChecksumWarning:false};
+      throw Error('The cable reported a break during restart. Check Radio Info before continuing.');
+    }
+    throw error;
+  }
   const finalAck=end===true;
   const evidence={payloadHex,blocksAcknowledged:120-uncertain.length,finalAck,
     unverifiedBlocks:uncertain,retriedBlocks:retried,finalChecksumWarning:end==='uncertain'};
@@ -257,7 +269,7 @@ async function flash(io,image,progress,pause,weight,session){
 async function confirmStartup(io,build,transfer,session){
   for(let i=0;i<2;i++){
     check(same(await read(io,0x4856,16),identity(build)),'The running version does not match V'+build.version+'.');
-    if(['0.54.42','0.54.43','0.54.44'].includes(build.version)){
+    if(['0.54.42','0.54.43','0.54.44','0.54.45'].includes(build.version)){
       await io.write(ascii('ZRM1'));
       const sample=await io.take(10,800);
       const sp=sample[8]|sample[9]<<8;
@@ -402,9 +414,9 @@ async function fontStage(io,pack,full,progress,pause,build,base,transfer,session
   return count;
 }
 
-// Paired .44 extension in the NRF's separate 0x120000 slot. Never erase.
+// Paired NRF tools. Each published module owns its own blank-only slot.
 export async function validateTools(data,build){
-  check(build===release&&build.tools&&data?.length===build.toolSize&&await hash(data)===build.tools,
+  check(builds.includes(build)&&build.tools&&data?.length===build.toolSize&&await hash(data)===build.tools,
     'NRF Sky View package mismatch. Reload UAT.');
 }
 export async function installTools(io,image,tools,pack,mode,progress=()=>{},pause=wait,build=release,session={}){
@@ -427,7 +439,7 @@ export async function installTools(io,image,tools,pack,mode,progress=()=>{},paus
     const stage=(label,f)=>progress(label,base+(end-base)*f);
     const todo=[];
     for(let i=0;i<count;i++){
-      const old=await block(io,2048+i);
+      const old=await block(io,build.toolBlock+i);
       if(!same(old,chunk(i))){
         check(old.every(b=>b===255),'Sky View slot has different data at block '+i+'. No storage erased. Save the diagnostic report.');
         todo.push(i);
@@ -436,14 +448,14 @@ export async function installTools(io,image,tools,pack,mode,progress=()=>{},paus
     }
     await identify(io,build);
     for(const [k,i] of todo.entries()){
-      await io.write(storageFrame(2048+i,chunk(i)));
+      await io.write(storageFrame(build.toolBlock+i,chunk(i)));
       check((await io.take(1,3000))[0]===6,'Sky View block '+i+' was not acknowledged.');
-      check(same(await block(io,2048+i),chunk(i)),'Sky View readback failed at block '+i+'.');
+      check(same(await block(io,build.toolBlock+i),chunk(i)),'Sky View readback failed at block '+i+'.');
       if(k%4===0)stage('Installing Sky View + RX Info',.3+.4*(k+1)/todo.length);
     }
     const verify=new Uint8Array(tools.length);
     for(let i=0;i<count;i++){
-      verify.set(await block(io,2048+i),32*i);
+      verify.set(await block(io,build.toolBlock+i),32*i);
       if(i%8===0)stage('Verifying Sky View + RX Info',.7+.3*i/count);
     }
     check(await hash(verify)===build.tools,'Sky View verification failed.');

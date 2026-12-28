@@ -42,7 +42,7 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 </div>
 <div id="package" hidden>
 <p>Classic V<span class="version">0.54.43</span> &nbsp; · &nbsp; Firmware and 8-bit fonts in one cable session</p>
-<p><span id="notes">NRF V0.54.44 · Sky View and RX Info under Connectivity, faster scan detection, audio graph smoothing and GPS and storage checks. Restart normally after installation. Scan → Zone Layout selects 10 × 100, 20 × 50 or 40 × 25. Your 1,000 slots stay in place. The scan bar moves one block per channel change, including across linked zones. Press 0 during memory scan to skip a channel until the next scan. In single memory mode, recall Last heard with 1–3 during scan or 101–103 when idle. Scan → Resume Delay sets the pause. The white S-meter tick holds the peak for 0.7 seconds. Back up channels before installing.</span></p>
+<p><span id="notes">NRF V0.54.45 · Sky View scrolling and menu fixes. Install firmware with Sky View + RX Info for the faster display. Existing .44 tools are preserved. Restart normally after installation. Scan → Zone Layout selects 10 × 100, 20 × 50 or 40 × 25. Your 1,000 slots stay in place. The scan bar moves one block per channel change, including across linked zones. Press 0 during memory scan to skip a channel until the next scan. In single memory mode, recall Last heard with 1–3 during scan or 101–103 when idle. Scan → Resume Delay sets the pause. The white S-meter tick holds the peak for 0.7 seconds. Back up channels before installing.</span></p>
 <details id="switch" hidden><summary>Other NRF firmware versions</summary><div id="versions"></div></details>
 <aside id="nrfWarning"><strong>Experimental · NRF only</strong> — The installer cannot check your selection. Using NRF firmware on an NRFB radio can leave it unusable. This NRF test build has been simulated. Hardware testing is pending. Keep a backup before flashing.</aside>
 <aside id="bWarning" hidden><strong>NRFB V0.54.43 · UAT hardware test</strong><br>Only for a display showing NRFB or NRFB-YP07. This build has passed simulation. It has yet to be tested on a physical NRFB. Back up the radio first and keep BTECH’s NRFB_ONLY recovery file. The loader cannot confirm your selection.</aside>
@@ -53,10 +53,10 @@ details{margin:18px 0 0}summary{cursor:pointer;color:#a1d9ff}#fonts{color:#c8eef
 <li>Choose an option below and select the cable. Leave it connected until the installer finishes. Follow any power-cycle prompt.</li></ol>
 <button id="full" disabled>Install NRF firmware + fonts</button>
 <button id="update" hidden disabled>Install NRF firmware + Sky View + RX Info · skip fonts</button>
-<small id="toolTip" hidden>Choose the option above if your fonts are installed. Firmware only leaves Sky View and RX Info unchanged. These pages require the matching tools package.</small>
+<small id="toolTip" hidden>Choose the option above if your fonts are installed. Firmware only skips the tools update. Use Install or verify Sky View + RX Info in normal mode to finish it later.</small>
 <button id="firmware" disabled>Install NRF firmware only</button>
 <small>Already have the current fonts? Firmware only skips all font checks and leaves your installed fonts untouched.</small>
-<details id="resumeTools" hidden><summary>Already on NRF V0.54.44? Install or verify Sky View + RX Info</summary>
+<details id="resumeTools" hidden><summary>Already on NRF V<span class="version">0.54.45</span>? Install or verify Sky View + RX Info</summary>
 <p>Power on normally. Connect the cable. Restart after verification. Existing fonts and settings stay in place.</p>
 <button id="tools" disabled>Install or verify Sky View + RX Info</button></details>
 <details><summary>Already on V<span class="version">0.54.43</span>? Install or verify fonts only</summary>
@@ -90,7 +90,9 @@ function describeBuild(release){
   $('#versions').replaceChildren();
   for(const el of document.querySelectorAll('.version'))el.textContent=release.version;
   if(b)return;
-  if(release.version==='0.54.43')$('#notes').textContent='NRF V0.54.43 · Previous release with 10, 20 and 40 zone layouts.';
+  $('#resumeTools').open=false;
+  if(release.version==='0.54.44')$('#notes').textContent='NRF V0.54.44 · Earlier Sky View build with a reported menu freeze. Use .45 for the correction.';
+  else if(release.version==='0.54.43')$('#notes').textContent='NRF V0.54.43 · Previous release with 10, 20 and 40 zone layouts.';
   else
   if(release.version==='0.54.22')$('#notes').textContent='BK4819 audio test · Single mode · Hexadecimal. Above waveform from left to right are chip ID, AF input, full register 6F and voice output 64. Below are plotted level, minimum, maximum and passive ADC0 (FFFF if unavailable). The meter only reads RF registers.';
   else if(release.version==='0.54.21')$('#notes').textContent='Page diagnostic · Single mode · Hexadecimal. Above waveform from left to right are chip ID, register 90, full AF register and register 94. Below are AF level, minimum, maximum and passive ADC0 (FFFF if unavailable). Return to V0.54.26 after testing.';
@@ -171,7 +173,13 @@ async function start(mode){
     const step=$('#step'),fraction=$('progress').value;
     let hint='';
     if(['fonts','tools'].includes(mode)&&fraction===0&&e.noBytes)hint=' Start the radio in normal mode.';
-    else if(release.tools&&session.flash&&mode!=='firmware')hint=session.toolsVerified?' Check the displays after a normal restart.':' After a normal restart use Install or verify Sky View + RX Info to resume.';
+    else if(release.tools&&session.pendingTransfer&&['update','full'].includes(mode)){
+      if(!session.toolsVerified){
+        $('#resumeTools').open=true;
+        hint=' If Radio Info shows V'+release.version+', leave the radio on normally and select Install or verify Sky View + RX Info. No reflash needed.';
+      }else hint=' Sky View and RX Info were verified. Restart normally.';
+      if(mode==='full'&&!session.verified)hint+=' Then use the fonts-only option if needed.';
+    }
     else if(mode!=='fonts'&&fraction===0&&e.noBytes)hint=' Check the K1 cable and power on while holding both side keys to enter update mode.';
     step.textContent=cancelled?'Cable selection cancelled':'Stopped · '+step.textContent;
     output.textContent=cancelled?'No cable selected.':e.message+hint;

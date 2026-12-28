@@ -63,9 +63,11 @@ if(!live){
   await validate(fw,pack,build);
   await writeFile(dest+'firmware-'+build.firmware+'.bin',fw);
  }
- const tools=await readFile(src+'NRF_ONLY_Ham-Rx_V'+release.version+'_Tools.bin');
- await validateTools(tools,release);
- await writeFile(dest+'tools-'+release.tools+'.bin',tools);
+ for(const build of builds.filter(b=>b.tools)){
+  const tools=await readFile(src+'NRF_ONLY_Ham-Rx_V'+build.version+'_Tools.bin');
+  await validateTools(tools,build);
+  await writeFile(dest+'tools-'+build.tools+'.bin',tools);
+ }
  await writeFile(dest+'fonts-'+release.fonts+'.bin',pack);
 }
 await writeFile('dist/index.html',html);
