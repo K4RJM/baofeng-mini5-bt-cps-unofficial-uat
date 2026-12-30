@@ -7,9 +7,12 @@ import {options,charset,schemas,fixture} from './fixtures.mjs';
 import {writeDat,readDat} from '../dat.mjs';
 import {appendChannels} from '../channel-import.mjs';
 import {makePlan} from '../writer.mjs';
+import {decodeRadio} from '../radio-decoder.mjs';
+import {exportChirpImage,readImage} from '../image-files.mjs';
 import {appHarness} from './app-harness.mjs';
 const settings={options,charset},load=(id,changes={},extra=[])=>importChannelCsv(csvFixture(id,changes,extra),settings);
 const file=(text,name='channels.csv')=>{const b=new TextEncoder().encode(text);return {name,size:b.length,arrayBuffer:async()=>b};};
+const airband={Name:'AIR TEST',Frequency:'118.400000',Duplex:'off',Offset:'0.000000',Tone:'',Mode:'AM'};
 
 test('BF-F8HP Pro CSV keeps all 16 letters and reports excess width',()=>{
  const read=Name=>importChannelCsv(csvFixture('chirp',{Name}),{...settings,model:'BF-F8HP Pro',validateName});
@@ -78,6 +81,56 @@ test('digital-only, AM, active reverse, unknown tones and off-grid channels are 
  assert.equal(load('rb',{'Uplink Tone':'not a tone'}).channels.length,0);
  assert.equal(load('btech',{'tx_sub_audio(CTCSS=freq/DCS=number)':'25000'}).channels.length,0);
  assert.equal(load('btech',{'tx_sub_audio(CTCSS=freq/DCS=number)':'DCS 023N'}).channels[0].strTxCtsDcs,'D023N');
+});
+test('MINI-5 CHIRP airband rows explain the memory limit without suggesting conversion to FM',()=>{
+ for(const changes of [{},{Mode:'FM'},{Mode:'NFM',Duplex:''},{Duplex:'split',Offset:'146.52000'},{Frequency:'108.00000'},{Frequency:'135.99999'}]){
+  const {rows,channels}=load('chirp',{...airband,...changes});
+  assert.deepEqual(channels,[]);
+  assert.equal(rows[0].line,2);
+  assert.equal(rows[0].channel,null);
+  assert.match(rows[0].error,/MINI-5 airband memory.*Skip this row.*VFO.*Changing AM to FM will not help/);
+ }
+ for(const Frequency of ['107.99999','136.00000'])assert.match(load('chirp',{...airband,Frequency}).rows[0].error,/Unsupported non-FM mode: AM/);
+ assert.equal(load('chirp',{...airband,Frequency:'136.00000',Mode:'FM'}).channels[0].txFreq,'');
+ assert.equal(load('chirp',{...airband,Mode:'DMR'}).skippedDigital,1);
+ const other=importChannelCsv(csvFixture('chirp',airband),{...settings,model:'UV-32'});
+ assert.match(other.rows[0].error,/Unsupported non-FM mode: AM/);
+});
+test('MINI-5 import and append previews cannot apply an excluded airband row',async()=>{
+ const h=await appHarness();try{
+  await h.open();const before=await h.exported();
+  for(const mode of ['replace','append']){
+   const source=file(csvFixture('chirp',airband));
+   if(mode==='replace'){
+    h.get('file').files=[source];await h.get('file').onchange();
+    h.get('replaceConfirm').checked=true;
+   }else{
+    h.get('appendChannels').click();h.get('appendDat').files=[source];await h.get('appendDat').onchange();
+   }
+   assert.match(h.get('csvSummary').textContent,/0 valid · 1 excluded/);
+   const row=h.get('csvTableBody').children[0];
+   assert.equal(row.children[0].children[0].disabled,true);
+   assert.match(row.children.at(-1).textContent,/118\.40000 MHz.*VFO/);
+   h.get('csvPartial').checked=true;h.get('csvPartial').onchange();
+   assert.equal(h.get('appendApply').disabled,true);
+   h.get('appendApply').click();assert.deepEqual(await h.exported(),before);
+   h.get('appendCancel').click();
+  }
+  assert.equal(h.connections.length,0);
+ }finally{h.close();}
+});
+test('MINI-5 preflight and rebuilt image export still block airband RX and TX',()=>{
+ const {channels}=load('chirp',{Duplex:'off',Tone:''});
+ const {data}=appendChannels(fixture(),channels,{placement:'101'});
+ assert.equal(channels.length,1);
+ assert.equal(decodeRadio(makePlan(data,options).target).channelList[0][100].txFreq,'');
+ assert.equal(readImage(exportChirpImage(data,options)).data.channelList[0][100].txFreq,'');
+ for(const [field,label] of [['rxFreq','receive'],['txFreq','transmit']]){
+  const invalid=structuredClone(data);invalid.channelList[0][100][field]='118.40000';
+  const error=new RegExp('Channel 101 '+label+' frequency');
+  assert.throws(()=>makePlan(invalid,options),error);
+  assert.throws(()=>exportChirpImage(invalid,options),error);
+ }
 });
 test('names are shortened by encoded bytes with a notice, power fallback is explicit, blank ADMS slots are ignored',()=>{
  const r=load('chirp',{Name:'LONG CHANNEL NAME'});assert.equal(r.channels[0].name,'LONG CHANNEL');assert.match(r.rows[0].notes.join(' '),/shortened/);
