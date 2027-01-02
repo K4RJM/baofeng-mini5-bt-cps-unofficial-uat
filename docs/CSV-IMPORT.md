@@ -19,6 +19,8 @@ Use the two file buttons in the left toolbar from any screen. Both accept DAT, I
 
 Read the radio first to retain its current configuration. Channel lists can also be imported or appended to a blank workspace, but do not grant radio-write permission. DAT/IMG append requires a loaded configuration. Neither button programs the radio automatically.
 
+Ham-Rx does not import MINI-5 airband memories from CHIRP CSV, even with `Duplex=off`. The [Baofeng manual](https://baofeng.s3.amazonaws.com/Baofeng_MINI-5_User_Manual_EN_V1.0_20260920.pdf#page=8) lists AM airband reception, but that does not establish memory programming support. Skip airband rows and try listening in the radio’s VFO (frequency mode) instead. Changing the CSV mode to FM does not make the frequency valid for import.
+
 ## Supported layouts
 
 | Layout | Supported interpretation |

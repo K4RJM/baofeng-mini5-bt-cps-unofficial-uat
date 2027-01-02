@@ -149,8 +149,14 @@ function convert(profile,cells,options,charset,defaultPower,model,validateFreque
   rx=g('Output Freq');tx=g('Input Freq');name=g('Call');mode=g('Modes');analog(mode,true,notes);bw='FM';
   txTone=tone(g('Uplink Tone'),choices);rxTone=tone(g('Downlink Tone'),choices);
  }else if(id==='chirp'||id==='icom'){
-  rx=g('Frequency');name=g('Name');mode=g('Mode');if(!(rt950Family(model)&&upper(mode)==='AM'))analog(mode,false,notes);bw=upper(mode)==='AM'?'FM':mode;p=g('Power');scan=g('Skip');
-  const chirp=id==='chirp',toneMode=g(chirp?'Tone':'TONE');
+  const chirp=id==='chirp';
+  rx=g('Frequency');name=g('Name');mode=g('Mode');
+  if(chirp&&model==='MINI-5'&&['AM','FM','NFM'].includes(upper(mode))){
+   const units=frequency(rx);
+   if(units>=10800000&&units<13600000)fail('Ham-Rx cannot import '+mhz(units)+' MHz as a MINI-5 airband memory, even with transmit disabled. Skip this row and try listening in the radio’s VFO (frequency mode). Changing AM to FM will not help.');
+  }
+  if(!(rt950Family(model)&&upper(mode)==='AM'))analog(mode,false,notes);bw=upper(mode)==='AM'?'FM':mode;p=g('Power');scan=g('Skip');
+  const toneMode=g(chirp?'Tone':'TONE');
   // CHIRP TSQL uses cToneFreq on both sides; DTCS uses DtcsCode on both.
   [txTone,rxTone]=tonesByMode(toneMode,{tx:g(chirp?(upper(toneMode)==='TSQL'?'cToneFreq':'rToneFreq'):'Repeater Tone'),rx:g(chirp?'cToneFreq':'TSQL Frequency'),dc:g(chirp?'DtcsCode':'DTCS Code'),rdc:chirp&&upper(toneMode)==='DTCS'?g('DtcsCode'):g('RxDtcsCode'),pol:g(chirp?'DtcsPolarity':'DTCS Polarity')||'NN',cross:g('CrossMode')},choices);
   tx=duplexTx(frequency(rx),g(chirp?'Duplex':'Dup'),g('Offset'),notes);
